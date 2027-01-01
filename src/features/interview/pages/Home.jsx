@@ -1,8 +1,10 @@
-import React, { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import "../style/home.scss";
 import { useInterview } from "../hooks/useInterview.js";
 import { useNavigate } from "react-router";
 import { useAuth } from "../../auth/hooks/useAuth.js";
+
+const MAX_RESUME_BYTES = 3 * 1024 * 1024; // 3MB
 
 const formatReportDate = (dateValue) => {
   const date = new Date(dateValue);
@@ -14,34 +16,102 @@ const formatReportDate = (dateValue) => {
 };
 
 const Home = () => {
-  const { loading: interviewLoading, generateReport, reports } = useInterview();
+  const {
+    loading: interviewLoading,
+    error: interviewError,
+    setError: setInterviewError,
+    generateReport,
+    getReports,
+    reports,
+  } = useInterview();
   const { user, loading: authLoading, handleLogout } = useAuth();
   const [jobDescription, setJobDescription] = useState("");
   const [selfDescription, setSelfDescription] = useState("");
   const [selectedResumeName, setSelectedResumeName] = useState("");
+  const [selectedResumeFile, setSelectedResumeFile] = useState(null);
+  const [validationError, setValidationError] = useState("");
   const resumeInputRef = useRef();
 
   const navigate = useNavigate();
 
+  useEffect(() => {
+    setInterviewError(null);
+    getReports();
+  }, [getReports, setInterviewError]);
+
   const handleResumeSelection = (event) => {
     const file = event.target.files?.[0];
-    setSelectedResumeName(file ? file.name : "");
+    setValidationError("");
+    setInterviewError(null);
+
+    if (!file) {
+      setSelectedResumeName("");
+      setSelectedResumeFile(null);
+      return;
+    }
+
+    const isPdf =
+      file.type === "application/pdf" ||
+      file.name.toLowerCase().endsWith(".pdf");
+
+    if (!isPdf) {
+      setValidationError("Only PDF resume files are currently supported.");
+      event.target.value = "";
+      setSelectedResumeName("");
+      setSelectedResumeFile(null);
+      return;
+    }
+
+    if (file.size > MAX_RESUME_BYTES) {
+      setValidationError("Resume file size must be 3MB or less.");
+      event.target.value = "";
+      setSelectedResumeName("");
+      setSelectedResumeFile(null);
+      return;
+    }
+
+    setSelectedResumeName(file.name);
+    setSelectedResumeFile(file);
   };
 
   const handleGenerateReport = async () => {
-    const resumeFile = resumeInputRef.current.files[0];
+    setValidationError("");
+    setInterviewError(null);
+
+    const trimmedJobDescription = jobDescription.trim();
+    const trimmedSelfDescription = selfDescription.trim();
+    const resumeFile =
+      selectedResumeFile || resumeInputRef.current?.files?.[0] || null;
+
+    if (!trimmedJobDescription) {
+      setValidationError("Please enter the target job description.");
+      return;
+    }
+
+    if (!resumeFile && !trimmedSelfDescription) {
+      setValidationError(
+        "Please upload a resume PDF or enter a quick self-description.",
+      );
+      return;
+    }
+
     const data = await generateReport({
-      jobDescription,
-      selfDescription,
+      jobDescription: trimmedJobDescription,
+      selfDescription: trimmedSelfDescription,
       resumeFile,
     });
-    navigate(`/interview/${data._id}`);
+
+    if (data?._id) {
+      navigate(`/interview/${data._id}`);
+    }
   };
 
   const handleLogoutClick = async () => {
     await handleLogout();
     navigate("/login", { replace: true });
   };
+
+  const activeError = validationError || interviewError;
 
   if (interviewLoading) {
     return (
@@ -108,14 +178,16 @@ const Home = () => {
               <span className="badge badge--required">Required</span>
             </div>
             <textarea
+              value={jobDescription}
               onChange={(e) => {
                 setJobDescription(e.target.value);
+                if (validationError) setValidationError("");
               }}
               className="panel__textarea"
               placeholder={`Paste the full job description here...\ne.g. 'Senior Frontend Engineer at Google requires proficiency in React, TypeScript, and large-scale system design...'`}
               maxLength={5000}
             />
-            <div className="char-counter">0 / 5000 chars</div>
+            <div className="char-counter">{jobDescription.length} / 5000 chars</div>
           </div>
 
           {/* Vertical Divider */}
@@ -173,12 +245,12 @@ const Home = () => {
                 <p className="dropzone__title">
                   {selectedResumeName
                     ? "Resume selected"
-                    : "Click to upload or drag &amp; drop"}
+                    : "Click to upload or drag & drop"}
                 </p>
                 <p className="dropzone__subtitle">
                   {selectedResumeName
                     ? `Selected file: ${selectedResumeName}`
-                    : "PDF, DOC, or DOCX (Max 5MB)"}
+                    : "PDF only (Max 3MB)"}
                 </p>
                 <input
                   ref={resumeInputRef}
@@ -186,7 +258,7 @@ const Home = () => {
                   type="file"
                   id="resume"
                   name="resume"
-                  accept=".pdf,.doc,.docx"
+                  accept=".pdf,application/pdf"
                   onChange={handleResumeSelection}
                 />
               </label>
@@ -203,8 +275,10 @@ const Home = () => {
                 Quick Self-Description
               </label>
               <textarea
+                value={selfDescription}
                 onChange={(e) => {
                   setSelfDescription(e.target.value);
+                  if (validationError) setValidationError("");
                 }}
                 id="selfDescription"
                 name="selfDescription"
@@ -243,7 +317,7 @@ const Home = () => {
                 </svg>
               </span>
               <p>
-                Either a <strong>Resume</strong> or a{" "}
+                Either a <strong>Resume PDF</strong> or a{" "}
                 <strong>Self Description</strong> is required to generate a
                 personalized plan.
               </p>
@@ -251,12 +325,19 @@ const Home = () => {
           </div>
         </div>
 
+        {activeError && <div className="card-error">{activeError}</div>}
+
         {/* Card Footer */}
         <div className="interview-card__footer">
           <span className="footer-info">
             AI-Powered Strategy Generation &bull; Approx 30s
           </span>
-          <button onClick={handleGenerateReport} className="generate-btn">
+          <button
+            type="button"
+            onClick={handleGenerateReport}
+            className="generate-btn"
+            disabled={interviewLoading}
+          >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="16"

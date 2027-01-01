@@ -1,9 +1,16 @@
 import axios from "axios";
 
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || "https://interview-gen-ai-backend.onrender.com";
+
 const api = axios.create({
-  baseURL: "https://interview-gen-ai-backend.onrender.com",
+  baseURL: API_BASE_URL,
   withCredentials: true,
 });
+
+function extractErrorMessage(error, fallback) {
+  return error?.response?.data?.message || error?.message || fallback;
+}
 
 export async function register({ username, email, password }) {
   try {
@@ -14,12 +21,13 @@ export async function register({ username, email, password }) {
     });
     return response.data;
   } catch (error) {
-    console.log("error in register request", error);
+    throw new Error(extractErrorMessage(error, "Registration failed."), {
+      cause: error,
+    });
   }
 }
 
 export async function login({ email, password }) {
-  console.log("Calling API:", email);
   try {
     const response = await api.post("/api/auth/login", {
       email,
@@ -27,7 +35,9 @@ export async function login({ email, password }) {
     });
     return response.data;
   } catch (error) {
-    console.log("error in login request", error);
+    throw new Error(extractErrorMessage(error, "Login failed."), {
+      cause: error,
+    });
   }
 }
 
@@ -36,7 +46,9 @@ export async function logout() {
     const response = await api.get("/api/auth/logout");
     return response.data;
   } catch (error) {
-    console.log("error in logout request", error);
+    throw new Error(extractErrorMessage(error, "Logout failed."), {
+      cause: error,
+    });
   }
 }
 
@@ -45,6 +57,8 @@ export async function getMe() {
     const response = await api.get("/api/auth/get-me");
     return response.data;
   } catch (error) {
-    console.log("error in get-me request", error);
+    throw new Error(extractErrorMessage(error, "Not authenticated."), {
+      cause: error,
+    });
   }
 }

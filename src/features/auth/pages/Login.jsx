@@ -1,19 +1,25 @@
-import React, { useState } from "react";
+import { useEffect, useState } from "react";
 import "../auth.form.scss";
 import { useNavigate, Link } from "react-router";
 import { useAuth } from "../hooks/useAuth";
 
 const Login = () => {
-  const { loading, handleLogin } = useAuth();
+  const { loading, error, setError, handleLogin } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  
-  const handelSubmit = async (e) => {
+
+  useEffect(() => {
+    setError(null);
+  }, [setError]);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    await handleLogin({ email, password });
-    navigate("/");
+    const result = await handleLogin({ email, password });
+    if (result.success) {
+      navigate("/");
+    }
   };
 
   if (loading) {
@@ -28,7 +34,8 @@ const Login = () => {
     <main>
       <div className="form-container">
         <h1>Login</h1>
-        <form onSubmit={handelSubmit} >
+        {error && <div className="form-error">{error}</div>}
+        <form onSubmit={handleSubmit}>
           <div className="input-group">
             <label htmlFor="email">Email</label>
             <input
@@ -38,8 +45,9 @@ const Login = () => {
               type="email"
               id="email"
               name="email"
-             
-              placeholder="Enter a email address"
+              value={email}
+              required
+              placeholder="Enter an email address"
             />
           </div>
           <div className="input-group">
@@ -48,14 +56,17 @@ const Login = () => {
               onChange={(e) => {
                 setPassword(e.target.value);
               }}
-              
               type="password"
               id="password"
               name="password"
-              placeholder="password"
+              value={password}
+              required
+              placeholder="Password"
             />
           </div>
-          <button className="button primary-button">Login</button>
+          <button className="button primary-button" disabled={loading}>
+            Login
+          </button>
         </form>
         <p>
           Don't have account ? <Link to={"/register"}>Register</Link>

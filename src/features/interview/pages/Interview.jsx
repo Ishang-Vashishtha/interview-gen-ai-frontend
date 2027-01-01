@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import "../style/interview.scss";
 import { useInterview } from "../hooks/useInterview.js";
 import { useNavigate, useParams } from "react-router";
@@ -118,7 +118,7 @@ const RoadMapDay = ({ day }) => (
       <h3 className="roadmap-day__focus">{day.focus}</h3>
     </div>
     <ul className="roadmap-day__tasks">
-      {day.tasks.map((task, i) => (
+      {(day.tasks || []).map((task, i) => (
         <li key={i}>
           <span className="roadmap-day__bullet" />
           {task}
@@ -131,7 +131,7 @@ const RoadMapDay = ({ day }) => (
 // ── Main Component ────────────────────────────────────────────────────────────
 const Interview = () => {
   const [activeNav, setActiveNav] = useState("technical");
-  const { report, getReportById, loading, getResumePdf, downloading } =
+  const { report, getReportById, loading, error, getResumePdf, downloading } =
     useInterview();
   const { loading: authLoading, user, handleLogout } = useAuth();
   const { interviewId } = useParams();
@@ -141,7 +141,7 @@ const Interview = () => {
     if (interviewId) {
       getReportById(interviewId);
     }
-  }, [interviewId]);
+  }, [getReportById, interviewId]);
 
   const handleLogoutClick = async () => {
     await handleLogout();
@@ -151,15 +151,32 @@ const Interview = () => {
   if (downloading) {
     return (
       <main className="loading-screen">
-        <h1>Downloading your pdf....</h1>
+        <h1>Generating your tailored PDF...</h1>
       </main>
     );
   }
 
-  if (loading || !report) {
+  if (loading) {
     return (
       <main className="loading-screen">
         <h1>Loading your interview plan...</h1>
+      </main>
+    );
+  }
+
+  if (!report) {
+    return (
+      <main className="loading-screen">
+        <div className="interview-empty">
+          <h1>{error || "Interview report not found."}</h1>
+          <button
+            type="button"
+            className="button primary-button"
+            onClick={() => navigate("/")}
+          >
+            Back to Home
+          </button>
+        </div>
       </main>
     );
   }
@@ -171,12 +188,31 @@ const Interview = () => {
         ? "score--mid"
         : "score--low";
 
+  const scoreSummary =
+    report.matchScore >= 80
+      ? "Strong match for this role"
+      : report.matchScore >= 60
+        ? "Moderate match for this role"
+        : "Needs targeted preparation";
+
+  const technicalQuestions = report.technicalQuestions || [];
+  const behavioralQuestions = report.behavioralQuestions || [];
+  const preparationPlan = report.preparationPlan || [];
+  const skillGaps = report.skillGaps || [];
+
   return (
     <div className="interview-page">
       <div className="interview-layout">
         {/* ── Left Nav ── */}
         <nav className="interview-nav">
           <div className="nav-content">
+            <button
+              type="button"
+              className="interview-nav__back"
+              onClick={() => navigate("/")}
+            >
+              &larr; All Reports
+            </button>
             <p className="interview-nav__label">Sections</p>
             {NAV_ITEMS.map((item) => (
               <button
@@ -206,6 +242,7 @@ const Interview = () => {
             </div>
           </div>
           <button
+            type="button"
             onClick={() => {
               getResumePdf(interviewId);
             }}
@@ -228,16 +265,17 @@ const Interview = () => {
 
         {/* ── Center Content ── */}
         <main className="interview-content">
+          {error && <div className="interview-error">{error}</div>}
           {activeNav === "technical" && (
             <section>
               <div className="content-header">
                 <h2>Technical Questions</h2>
                 <span className="content-header__count">
-                  {report.technicalQuestions.length} questions
+                  {technicalQuestions.length} questions
                 </span>
               </div>
               <div className="q-list">
-                {report.technicalQuestions.map((q, i) => (
+                {technicalQuestions.map((q, i) => (
                   <QuestionCard key={i} item={q} index={i} />
                 ))}
               </div>
@@ -249,11 +287,11 @@ const Interview = () => {
               <div className="content-header">
                 <h2>Behavioral Questions</h2>
                 <span className="content-header__count">
-                  {report.behavioralQuestions.length} questions
+                  {behavioralQuestions.length} questions
                 </span>
               </div>
               <div className="q-list">
-                {report.behavioralQuestions.map((q, i) => (
+                {behavioralQuestions.map((q, i) => (
                   <QuestionCard key={i} item={q} index={i} />
                 ))}
               </div>
@@ -265,11 +303,11 @@ const Interview = () => {
               <div className="content-header">
                 <h2>Preparation Road Map</h2>
                 <span className="content-header__count">
-                  {report.preparationPlan.length}-day plan
+                  {preparationPlan.length}-day plan
                 </span>
               </div>
               <div className="roadmap-list">
-                {report.preparationPlan.map((day) => (
+                {preparationPlan.map((day) => (
                   <RoadMapDay key={day.day} day={day} />
                 ))}
               </div>
@@ -288,7 +326,7 @@ const Interview = () => {
               <span className="match-score__value">{report.matchScore}</span>
               <span className="match-score__pct">%</span>
             </div>
-            <p className="match-score__sub">Strong match for this role</p>
+            <p className={`match-score__sub ${scoreColor}`}>{scoreSummary}</p>
           </div>
 
           <div className="sidebar-divider" />
@@ -297,7 +335,7 @@ const Interview = () => {
           <div className="skill-gaps">
             <p className="skill-gaps__label">Skill Gaps</p>
             <div className="skill-gaps__list">
-              {report.skillGaps.map((gap, i) => (
+              {skillGaps.map((gap, i) => (
                 <span
                   key={i}
                   className={`skill-tag skill-tag--${gap.severity}`}

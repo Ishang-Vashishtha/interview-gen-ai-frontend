@@ -7,6 +7,7 @@ export const InterviewProvider = ({ children }) => {
   const [report, setReport] = useState(null);
   const [reports, setReports] = useState([]);
   const [downloading, setDownloading] = useState(false);
+  const [error, setError] = useState(null);
 
   return (
     <InterviewContext.Provider
@@ -19,6 +20,8 @@ export const InterviewProvider = ({ children }) => {
         setReports,
         downloading,
         setDownloading,
+        error,
+        setError,
       }}
     >
       {children}

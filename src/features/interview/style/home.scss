@@ -152,6 +152,16 @@ $font-stack:
   }
 }
 
+.card-error {
+  margin: 0 1.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background-color: rgba(255, 77, 77, 0.12);
+  border: 1px solid rgba(255, 77, 77, 0.35);
+  color: #ff6b6b;
+  font-size: 0.85rem;
+}
+
 // ── Panels ────────────────────────────────────────────────────────────────────
 .panel-divider {
   width: 1px;
