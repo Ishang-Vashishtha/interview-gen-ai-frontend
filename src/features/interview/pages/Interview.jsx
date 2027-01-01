@@ -712,10 +712,6 @@ const Interview = () => {
     data: null,
     latex: "",
   });
-  const tailoredData =
-    tailoredState.id === interviewId ? tailoredState.data : null;
-  const tailoredLatex =
-    tailoredState.id === interviewId ? tailoredState.latex : "";
   const [resumeLoading, setResumeLoading] = useState(false);
   const [resumeError, setResumeError] = useState("");
   const [copiedLatex, setCopiedLatex] = useState(false);
@@ -770,6 +766,10 @@ const Interview = () => {
 
   const selectedGapIndex =
     selectedGap.id === interviewId ? selectedGap.index : null;
+  const tailoredData =
+    tailoredState.id === interviewId ? tailoredState.data : null;
+  const tailoredLatex =
+    tailoredState.id === interviewId ? tailoredState.latex : "";
 
   const finalizeStreamIfReady = useCallback(() => {
     if (!streamFinishedRef.current || streamBufferRef.current.length > 0) {
