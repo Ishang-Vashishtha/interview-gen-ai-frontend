@@ -317,11 +317,34 @@ const QuestionCard = ({
 
 const RoadMapDay = ({ day, dayIndex, onToggleTask, onAskCoach }) => {
   const completedSet = new Set(day.completedTasks || []);
+  const tasks = day.tasks || [];
+  const isDayComplete =
+    tasks.length > 0 && tasks.every((_, idx) => completedSet.has(idx));
 
   return (
-    <div className="roadmap-day">
+    <div className={`roadmap-day ${isDayComplete ? "roadmap-day--done" : ""}`}>
+      <span className="roadmap-day__dot" aria-hidden="true">
+        {isDayComplete && (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="11"
+            height="11"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+        )}
+      </span>
       <div className="roadmap-day__header">
-        <span className="roadmap-day__badge">Day {day.day}</span>
+        <span className="roadmap-day__badge">
+          Day {day.day}
+          {isDayComplete ? " ✓" : ""}
+        </span>
         <h3 className="roadmap-day__focus">{day.focus}</h3>
         {day.timeBudget && (
           <span className="roadmap-day__time">{day.timeBudget}</span>
@@ -785,7 +808,9 @@ const Interview = () => {
         <div className="interview-divider" />
 
         {/* ── Center Content ── */}
-        <main className="interview-content">
+        <main
+          className={`interview-content ${activeNav === "roadmap" ? "interview-content--roadmap" : ""}`}
+        >
           {error && <div className="interview-error">{error}</div>}
           {activeNav === "technical" && (
             <section>
@@ -836,7 +861,7 @@ const Interview = () => {
           )}
 
           {activeNav === "roadmap" && (
-            <section>
+            <section className="roadmap-section">
               <div className="content-header">
                 <h2>Preparation Road Map</h2>
                 <span className="content-header__count">

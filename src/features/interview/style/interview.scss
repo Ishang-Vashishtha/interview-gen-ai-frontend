@@ -253,6 +253,22 @@ $severity-low: #3fb950;
   section {
     min-height: 100%;
   }
+
+  &--roadmap {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 1.5rem;
+  }
+}
+
+.roadmap-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .content-header {
@@ -627,38 +643,67 @@ $severity-low: #3fb950;
   flex-direction: column;
   gap: 0;
   position: relative;
-
-  // vertical timeline line
-  &::before {
-    content: "";
-    position: absolute;
-    left: 28px;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: linear-gradient(to bottom, $accent, rgba($accent, 0.1));
-    border-radius: 1px;
-  }
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+  padding-bottom: 1.5rem;
 }
 
 .roadmap-day {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding: 0.75rem 0 0.75rem 3.5rem;
+  padding: 0.75rem 0 0.95rem 3.5rem;
   position: relative;
 
-  // dot on timeline
-  &::before {
+  // vertical connector segment between days so scrolling stays aligned
+  &:not(:last-child)::before {
     content: "";
     position: absolute;
-    left: 21px;
-    top: 1.05rem;
-    width: 14px;
-    height: 14px;
+    left: 28px;
+    top: 1.6rem;
+    bottom: -1.1rem;
+    width: 2px;
+    background: rgba($accent, 0.35);
+    border-radius: 1px;
+  }
+
+  &__dot {
+    position: absolute;
+    left: 20px;
+    top: 1rem;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     background-color: $bg-card;
     border: 2px solid $accent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+    transition: background-color 0.2s, border-color 0.2s;
+  }
+
+  &--done {
+    &:not(:last-child)::before {
+      background: rgba($severity-low, 0.45);
+    }
+
+    .roadmap-day__dot {
+      background-color: $severity-low;
+      border-color: $severity-low;
+    }
+
+    .roadmap-day__badge {
+      color: $severity-low;
+      background-color: rgba($severity-low, 0.14);
+      border-color: rgba($severity-low, 0.35);
+    }
+
+    .roadmap-day__deliverable {
+      border-left-color: $severity-low;
+    }
   }
 
   &__header {
