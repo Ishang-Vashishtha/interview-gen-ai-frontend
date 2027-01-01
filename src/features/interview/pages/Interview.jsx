@@ -20,6 +20,27 @@ const DEFAULT_COACH_PROMPTS = [
   "What follow-up questions should I ask the interviewer?",
 ];
 
+const SCORE_NAV_ITEM = {
+  id: "score",
+  label: "Match Score",
+  icon: (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 6v6l4 2" />
+    </svg>
+  ),
+};
+
 const NAV_ITEMS = [
   {
     id: "technical",
@@ -686,9 +707,17 @@ const RoadMapDay = ({ day, dayIndex, onToggleTask, onAskCoach }) => {
   );
 };
 
+const MOBILE_MEDIA_QUERY = "(max-width: 900px)";
+
 // ── Main Component ────────────────────────────────────────────────────────────
 const Interview = () => {
-  const [activeNav, setActiveNav] = useState("technical");
+  const [activeNav, setActiveNav] = useState(() =>
+    typeof window !== "undefined" &&
+    window.matchMedia(MOBILE_MEDIA_QUERY).matches
+      ? "score"
+      : "technical",
+  );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedGap, setSelectedGap] = useState({ id: null, index: null });
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
   const [isSkillGapsOpen, setIsSkillGapsOpen] = useState(false);
@@ -747,6 +776,21 @@ const Interview = () => {
       clearInterval(streamTimerRef.current);
       streamTimerRef.current = null;
     }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const media = window.matchMedia(MOBILE_MEDIA_QUERY);
+    const handleViewportChange = (event) => {
+      if (event.matches) {
+        setActiveNav("score");
+      } else {
+        setMobileMenuOpen(false);
+        setActiveNav((prev) => (prev === "score" ? "technical" : prev));
+      }
+    };
+    media.addEventListener("change", handleViewportChange);
+    return () => media.removeEventListener("change", handleViewportChange);
   }, []);
 
   useEffect(() => {
@@ -1060,6 +1104,280 @@ const Interview = () => {
   const activeGap =
     selectedGapIndex !== null ? skillGaps[selectedGapIndex] : null;
 
+  const activeNavTitle =
+    activeNav === "score"
+      ? "Match Score"
+      : NAV_ITEMS.find((item) => item.id === activeNav)?.label ||
+        "Interview Plan";
+
+  const renderScorePanels = ({ alwaysExpanded = false } = {}) => {
+    const breakdownExpanded = alwaysExpanded || isBreakdownOpen;
+    const skillGapsExpanded = alwaysExpanded || isSkillGapsOpen;
+
+    return (
+      <>
+        {/* Match Score */}
+        <div className="match-score">
+          <p className="match-score__label">Match Score</p>
+          <div className={`match-score__ring ${scoreColor}`}>
+            <span className="match-score__value">{report.matchScore}</span>
+            <span className="match-score__pct">%</span>
+          </div>
+          <p className={`match-score__sub ${scoreColor}`}>{scoreSummary}</p>
+        </div>
+
+        {breakdownItems.length > 0 && (
+          <>
+            <div className="sidebar-divider" />
+            <div className="score-breakdown">
+              {alwaysExpanded ? (
+                <div className="sidebar-static-heading">
+                  <span className="sidebar-toggle__title">
+                    Grounded Breakdown
+                    <span className="sidebar-toggle__count">
+                      {breakdownItems.length}
+                    </span>
+                  </span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="sidebar-toggle"
+                  onClick={() => setIsBreakdownOpen((prev) => !prev)}
+                  aria-expanded={isBreakdownOpen}
+                >
+                  <span className="sidebar-toggle__title">
+                    Grounded Breakdown
+                    <span className="sidebar-toggle__count">
+                      {breakdownItems.length}
+                    </span>
+                  </span>
+                  <ChevronIcon open={isBreakdownOpen} />
+                </button>
+              )}
+              {breakdownExpanded && (
+                <div className="score-breakdown__list">
+                  {breakdownItems.map(({ key, label, data }) => (
+                    <div key={key} className="score-breakdown__item">
+                      <div className="score-breakdown__row">
+                        <span>{label}</span>
+                        <span>{data.score}%</span>
+                      </div>
+                      <div className="score-breakdown__bar">
+                        <div
+                          className="score-breakdown__fill"
+                          style={{
+                            width: `${Math.min(100, Math.max(0, data.score))}%`,
+                          }}
+                        />
+                      </div>
+                      <p className="score-breakdown__evidence">
+                        {data.evidence}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        <div className="sidebar-divider" />
+
+        {/* Skill Gaps */}
+        <div className="skill-gaps">
+          {alwaysExpanded ? (
+            <div className="sidebar-static-heading">
+              <span className="sidebar-toggle__title">
+                Skill Gaps
+                <span className="sidebar-toggle__count">{skillGaps.length}</span>
+              </span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="sidebar-toggle"
+              onClick={() => setIsSkillGapsOpen((prev) => !prev)}
+              aria-expanded={isSkillGapsOpen}
+            >
+              <span className="sidebar-toggle__title">
+                Skill Gaps
+                <span className="sidebar-toggle__count">{skillGaps.length}</span>
+              </span>
+              <ChevronIcon open={isSkillGapsOpen} />
+            </button>
+          )}
+
+          {skillGapsExpanded && (
+            <>
+              {skillGaps.some((g) => g.jdQuote || g.howToBridge) && (
+                <span className="skill-gaps__hint">
+                  Click any skill for JD / Profile / Bridge details
+                </span>
+              )}
+              <div className="skill-gaps__list">
+                {skillGaps.map((gap, i) => (
+                  <button
+                    type="button"
+                    key={i}
+                    onClick={() =>
+                      setSelectedGap((prev) => ({
+                        id: interviewId,
+                        index:
+                          prev.id === interviewId && prev.index === i
+                            ? null
+                            : i,
+                      }))
+                    }
+                    className={`skill-tag skill-tag--${gap.severity} ${selectedGapIndex === i ? "skill-tag--selected" : ""}`}
+                  >
+                    {gap.skill}
+                  </button>
+                ))}
+              </div>
+
+              {activeGap &&
+                (activeGap.jdQuote ||
+                  activeGap.resumeEvidence ||
+                  activeGap.howToBridge) && (
+                  <div className="skill-gap-detail">
+                    <p className="skill-gap-detail__title">{activeGap.skill}</p>
+                    {activeGap.jdQuote && (
+                      <p>
+                        <strong>JD:</strong> {activeGap.jdQuote}
+                      </p>
+                    )}
+                    {activeGap.resumeEvidence && (
+                      <p>
+                        <strong>Profile:</strong> {activeGap.resumeEvidence}
+                      </p>
+                    )}
+                    {activeGap.howToBridge && (
+                      <p>
+                        <strong>Bridge:</strong> {activeGap.howToBridge}
+                      </p>
+                    )}
+                  </div>
+                )}
+            </>
+          )}
+        </div>
+      </>
+    );
+  };
+
+  const renderNavBody = ({ includeScoreOption = false, closeDrawer } = {}) => {
+    const items = includeScoreOption
+      ? [SCORE_NAV_ITEM, ...NAV_ITEMS]
+      : NAV_ITEMS;
+
+    return (
+      <>
+        <div className="nav-content">
+          <button
+            type="button"
+            className="interview-nav__back"
+            onClick={() => {
+              closeDrawer?.();
+              navigate("/");
+            }}
+          >
+            &larr; All Reports
+          </button>
+          <p className="interview-nav__label">Sections</p>
+          {items.map((item) => (
+            <button
+              key={item.id}
+              className={`interview-nav__item ${activeNav === item.id ? "interview-nav__item--active" : ""}`}
+              onClick={() => {
+                setActiveNav(item.id);
+                closeDrawer?.();
+              }}
+            >
+              <span className="interview-nav__icon">{item.icon}</span>
+              {item.label}
+            </button>
+          ))}
+
+          <button
+            type="button"
+            className={`interview-nav__coach-trigger ${coachOpen ? "interview-nav__coach-trigger--active" : ""}`}
+            onClick={() => {
+              setCoachOpen((prev) => !prev);
+              closeDrawer?.();
+            }}
+          >
+            <span>Interview Coach</span>
+            {coachMessages.length > 0 && (
+              <span className="interview-nav__coach-badge">
+                {coachMessages.length}
+              </span>
+            )}
+          </button>
+
+          <div className="interview-nav__account">
+            {user?.username ? (
+              <span className="interview-nav__user">
+                Signed in as {user.username}
+                {user.isDemo ? " (Demo)" : ""}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              className="interview-nav__logout"
+              onClick={handleLogoutClick}
+              disabled={authLoading}
+            >
+              Logout
+            </button>
+            <button
+              type="button"
+              className="interview-nav__delete"
+              onClick={handleDeleteReport}
+              disabled={isDeleting || (user?.isDemo && report.isSampleSeed)}
+              title={
+                user?.isDemo && report.isSampleSeed
+                  ? "Sample demo report cannot be deleted"
+                  : "Delete report and stored resume data"
+              }
+            >
+              {isDeleting
+                ? "Deleting..."
+                : user?.isDemo && report.isSampleSeed
+                  ? "Sample Protected"
+                  : "Delete Report"}
+            </button>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            closeDrawer?.();
+            handleOpenTailoredResume(false);
+          }}
+          disabled={Boolean(user?.isDemo)}
+          title={
+            user?.isDemo
+              ? "Tailored resume & PDF export require a free verified account"
+              : "Preview Jake's LaTeX resume & export PDF"
+          }
+          className="button primary-button"
+        >
+          <svg
+            height={"0.8rem"}
+            style={{ marginRight: "0.8rem" }}
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+          >
+            <path d="M10.6144 17.7956 11.492 15.7854C12.2731 13.9966 13.6789 12.5726 15.4325 11.7942L17.8482 10.7219C18.6162 10.381 18.6162 9.26368 17.8482 8.92277L15.5079 7.88394C13.7092 7.08552 12.2782 5.60881 11.5105 3.75894L10.6215 1.61673C10.2916.821765 9.19319.821767 8.8633 1.61673L7.97427 3.75892C7.20657 5.60881 5.77553 7.08552 3.97685 7.88394L1.63658 8.92277C.868537 9.26368.868536 10.381 1.63658 10.7219L4.0523 11.7942C5.80589 12.5726 7.21171 13.9966 7.99275 15.7854L8.8704 17.7956C9.20776 18.5682 10.277 18.5682 10.6144 17.7956ZM19.4014 22.6899 19.6482 22.1242C20.0882 21.1156 20.8807 20.3125 21.8695 19.8732L22.6299 19.5353C23.0412 19.3526 23.0412 18.7549 22.6299 18.5722L21.9121 18.2532C20.8978 17.8026 20.0911 16.9698 19.6586 15.9269L19.4052 15.3156C19.2285 14.8896 18.6395 14.8896 18.4628 15.3156L18.2094 15.9269C17.777 16.9698 16.9703 17.8026 15.956 18.2532L15.2381 18.5722C14.8269 18.7549 14.8269 19.3526 15.2381 19.5353L15.9985 19.8732C16.9874 20.3125 17.7798 21.1156 18.2198 22.1242L18.4667 22.6899C18.6473 23.104 19.2207 23.104 19.4014 22.6899Z"></path>
+          </svg>
+          {user?.isDemo ? "PDF (Verified Only)" : "Tailored Resume"}
+        </button>
+      </>
+    );
+  };
+
   const displayedSuggestions =
     coachMessages.length === 0 && pinnedCoachItem
       ? [
@@ -1072,97 +1390,83 @@ const Interview = () => {
   return (
     <div className="interview-page">
       <div className="interview-layout">
-        {/* ── Left Nav ── */}
-        <nav className="interview-nav">
-          <div className="nav-content">
-            <button
-              type="button"
-              className="interview-nav__back"
-              onClick={() => navigate("/")}
-            >
-              &larr; All Reports
-            </button>
-            <p className="interview-nav__label">Sections</p>
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                className={`interview-nav__item ${activeNav === item.id ? "interview-nav__item--active" : ""}`}
-                onClick={() => setActiveNav(item.id)}
-              >
-                <span className="interview-nav__icon">{item.icon}</span>
-                {item.label}
-              </button>
-            ))}
-
-            <button
-              type="button"
-              className={`interview-nav__coach-trigger ${coachOpen ? "interview-nav__coach-trigger--active" : ""}`}
-              onClick={() => setCoachOpen((prev) => !prev)}
-            >
-              <span>Interview Coach</span>
-              {coachMessages.length > 0 && (
-                <span className="interview-nav__coach-badge">
-                  {coachMessages.length}
-                </span>
-              )}
-            </button>
-
-            <div className="interview-nav__account">
-              {user?.username ? (
-                <span className="interview-nav__user">
-                  Signed in as {user.username}
-                  {user.isDemo ? " (Demo)" : ""}
-                </span>
-              ) : null}
-              <button
-                type="button"
-                className="interview-nav__logout"
-                onClick={handleLogoutClick}
-                disabled={authLoading}
-              >
-                Logout
-              </button>
-              <button
-                type="button"
-                className="interview-nav__delete"
-                onClick={handleDeleteReport}
-                disabled={isDeleting || (user?.isDemo && report.isSampleSeed)}
-                title={
-                  user?.isDemo && report.isSampleSeed
-                    ? "Sample demo report cannot be deleted"
-                    : "Delete report and stored resume data"
-                }
-              >
-                {isDeleting
-                  ? "Deleting..."
-                  : user?.isDemo && report.isSampleSeed
-                    ? "Sample Protected"
-                    : "Delete Report"}
-              </button>
-            </div>
-          </div>
+        {/* ── Mobile Top Bar ── */}
+        <div className="interview-mobile-bar">
           <button
             type="button"
-            onClick={() => handleOpenTailoredResume(false)}
-            disabled={Boolean(user?.isDemo)}
-            title={
-              user?.isDemo
-                ? "Tailored resume & PDF export require a free verified account"
-                : "Preview Jake's LaTeX resume & export PDF"
-            }
-            className="button primary-button"
+            className="interview-mobile-bar__menu-btn"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open interview menu"
+            aria-expanded={mobileMenuOpen}
           >
             <svg
-              height={"0.8rem"}
-              style={{ marginRight: "0.8rem" }}
               xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
-              fill="currentColor"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <path d="M10.6144 17.7956 11.492 15.7854C12.2731 13.9966 13.6789 12.5726 15.4325 11.7942L17.8482 10.7219C18.6162 10.381 18.6162 9.26368 17.8482 8.92277L15.5079 7.88394C13.7092 7.08552 12.2782 5.60881 11.5105 3.75894L10.6215 1.61673C10.2916.821765 9.19319.821767 8.8633 1.61673L7.97427 3.75892C7.20657 5.60881 5.77553 7.08552 3.97685 7.88394L1.63658 8.92277C.868537 9.26368.868536 10.381 1.63658 10.7219L4.0523 11.7942C5.80589 12.5726 7.21171 13.9966 7.99275 15.7854L8.8704 17.7956C9.20776 18.5682 10.277 18.5682 10.6144 17.7956ZM19.4014 22.6899 19.6482 22.1242C20.0882 21.1156 20.8807 20.3125 21.8695 19.8732L22.6299 19.5353C23.0412 19.3526 23.0412 18.7549 22.6299 18.5722L21.9121 18.2532C20.8978 17.8026 20.0911 16.9698 19.6586 15.9269L19.4052 15.3156C19.2285 14.8896 18.6395 14.8896 18.4628 15.3156L18.2094 15.9269C17.777 16.9698 16.9703 17.8026 15.956 18.2532L15.2381 18.5722C14.8269 18.7549 14.8269 19.3526 15.2381 19.5353L15.9985 19.8732C16.9874 20.3125 17.7798 21.1156 18.2198 22.1242L18.4667 22.6899C18.6473 23.104 19.2207 23.104 19.4014 22.6899Z"></path>
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
             </svg>
-            {user?.isDemo ? "PDF (Verified Only)" : "Tailored Resume"}
           </button>
+          <span className="interview-mobile-bar__title">{activeNavTitle}</span>
+          <button
+            type="button"
+            className={`interview-mobile-bar__coach ${coachOpen ? "interview-mobile-bar__coach--active" : ""}`}
+            onClick={() => setCoachOpen((prev) => !prev)}
+          >
+            Coach
+            {coachMessages.length > 0 && (
+              <span className="interview-nav__coach-badge">
+                {coachMessages.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* ── Mobile Three-Line Menu Drawer ── */}
+        {mobileMenuOpen && (
+          <div
+            className="interview-mobile-backdrop"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <aside
+              className="interview-mobile-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Interview Menu"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="interview-mobile-drawer__header">
+                <h3>Report Menu</h3>
+                <button
+                  type="button"
+                  className="interview-mobile-drawer__close"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close menu"
+                >
+                  &times;
+                </button>
+              </div>
+              <div className="interview-mobile-drawer__body">
+                {renderNavBody({
+                  includeScoreOption: true,
+                  closeDrawer: () => setMobileMenuOpen(false),
+                })}
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {/* ── Left Nav (Desktop) ── */}
+        <nav className="interview-nav">
+          {renderNavBody({ includeScoreOption: false })}
         </nav>
 
         <div className="interview-divider" />
@@ -1171,6 +1475,12 @@ const Interview = () => {
         <main
           className={`interview-content ${activeNav === "roadmap" ? "interview-content--roadmap" : ""}`}
         >
+          {activeNav === "score" && (
+            <section className="mobile-score-section">
+              {renderScorePanels({ alwaysExpanded: true })}
+            </section>
+          )}
+
           {activeNav === "technical" && (
             <section>
               <div className="content-header">
@@ -1263,138 +1573,9 @@ const Interview = () => {
 
         <div className="interview-divider" />
 
-        {/* ── Right Sidebar ── */}
+        {/* ── Right Sidebar (Desktop) ── */}
         <aside className="interview-sidebar">
-          {/* Match Score */}
-          <div className="match-score">
-            <p className="match-score__label">Match Score</p>
-            <div className={`match-score__ring ${scoreColor}`}>
-              <span className="match-score__value">{report.matchScore}</span>
-              <span className="match-score__pct">%</span>
-            </div>
-            <p className={`match-score__sub ${scoreColor}`}>{scoreSummary}</p>
-          </div>
-
-          {breakdownItems.length > 0 && (
-            <>
-              <div className="sidebar-divider" />
-              <div className="score-breakdown">
-                <button
-                  type="button"
-                  className="sidebar-toggle"
-                  onClick={() => setIsBreakdownOpen((prev) => !prev)}
-                  aria-expanded={isBreakdownOpen}
-                >
-                  <span className="sidebar-toggle__title">
-                    Grounded Breakdown
-                    <span className="sidebar-toggle__count">
-                      {breakdownItems.length}
-                    </span>
-                  </span>
-                  <ChevronIcon open={isBreakdownOpen} />
-                </button>
-                {isBreakdownOpen && (
-                  <div className="score-breakdown__list">
-                    {breakdownItems.map(({ key, label, data }) => (
-                      <div key={key} className="score-breakdown__item">
-                        <div className="score-breakdown__row">
-                          <span>{label}</span>
-                          <span>{data.score}%</span>
-                        </div>
-                        <div className="score-breakdown__bar">
-                          <div
-                            className="score-breakdown__fill"
-                            style={{
-                              width: `${Math.min(100, Math.max(0, data.score))}%`,
-                            }}
-                          />
-                        </div>
-                        <p className="score-breakdown__evidence">
-                          {data.evidence}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-
-          <div className="sidebar-divider" />
-
-          {/* Skill Gaps */}
-          <div className="skill-gaps">
-            <button
-              type="button"
-              className="sidebar-toggle"
-              onClick={() => setIsSkillGapsOpen((prev) => !prev)}
-              aria-expanded={isSkillGapsOpen}
-            >
-              <span className="sidebar-toggle__title">
-                Skill Gaps
-                <span className="sidebar-toggle__count">
-                  {skillGaps.length}
-                </span>
-              </span>
-              <ChevronIcon open={isSkillGapsOpen} />
-            </button>
-
-            {isSkillGapsOpen && (
-              <>
-                {skillGaps.some((g) => g.jdQuote || g.howToBridge) && (
-                  <span className="skill-gaps__hint">
-                    Click any skill for JD / Profile / Bridge details
-                  </span>
-                )}
-                <div className="skill-gaps__list">
-                  {skillGaps.map((gap, i) => (
-                    <button
-                      type="button"
-                      key={i}
-                      onClick={() =>
-                        setSelectedGap((prev) => ({
-                          id: interviewId,
-                          index:
-                            prev.id === interviewId && prev.index === i
-                              ? null
-                              : i,
-                        }))
-                      }
-                      className={`skill-tag skill-tag--${gap.severity} ${selectedGapIndex === i ? "skill-tag--selected" : ""}`}
-                    >
-                      {gap.skill}
-                    </button>
-                  ))}
-                </div>
-
-                {activeGap &&
-                  (activeGap.jdQuote ||
-                    activeGap.resumeEvidence ||
-                    activeGap.howToBridge) && (
-                    <div className="skill-gap-detail">
-                      <p className="skill-gap-detail__title">
-                        {activeGap.skill}
-                      </p>
-                      {activeGap.jdQuote && (
-                        <p>
-                          <strong>JD:</strong> {activeGap.jdQuote}
-                        </p>
-                      )}
-                      {activeGap.resumeEvidence && (
-                        <p>
-                          <strong>Profile:</strong> {activeGap.resumeEvidence}
-                        </p>
-                      )}
-                      {activeGap.howToBridge && (
-                        <p>
-                          <strong>Bridge:</strong> {activeGap.howToBridge}
-                        </p>
-                      )}
-                    </div>
-                  )}
-              </>
-            )}
-          </div>
+          {renderScorePanels({ alwaysExpanded: false })}
         </aside>
       </div>
 

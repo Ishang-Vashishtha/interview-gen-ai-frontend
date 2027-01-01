@@ -43,6 +43,7 @@ const Home = () => {
   const [isSampleLoading, setIsSampleLoading] = useState(false);
   const [generationStep, setGenerationStep] = useState(0);
   const [isRecentOpen, setIsRecentOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const resumeInputRef = useRef();
 
   const navigate = useNavigate();
@@ -168,6 +169,84 @@ const Home = () => {
 
   const activeError = validationError;
 
+  const renderRecentReports = (extraClass = "") => {
+    if (interviewLoading && reports.length === 0) {
+      return (
+        <section className={`recent-reports ${extraClass}`}>
+          <p className="reports-loading">
+            Loading your recent interview plans...
+          </p>
+        </section>
+      );
+    }
+
+    if (reports.length === 0) {
+      return null;
+    }
+
+    return (
+      <section className={`recent-reports ${extraClass}`}>
+        <button
+          type="button"
+          className="recent-reports__toggle"
+          onClick={() => setIsRecentOpen((prev) => !prev)}
+          aria-expanded={isRecentOpen}
+        >
+          <span className="recent-reports__heading">
+            <h2>My Recent Interview Plans</h2>
+            <span className="recent-reports__count">{reports.length}</span>
+          </span>
+          <span
+            className={`recent-reports__chevron ${isRecentOpen ? "recent-reports__chevron--open" : ""}`}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </span>
+        </button>
+        {isRecentOpen && (
+          <ul className="reports-list">
+            {reports.map((report) => (
+              <li
+                key={report._id}
+                className="report-item"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  navigate(`/interview/${report._id}`);
+                }}
+              >
+                <h3>
+                  {report.title || "Untitled Position"}
+                  {report.isSampleSeed && (
+                    <span className="report-sample-badge">Sample</span>
+                  )}
+                </h3>
+                <p className="report-meta">
+                  Generated on {formatReportDate(report.createdAt)}
+                </p>
+                <p
+                  className={`match-score ${report.matchScore >= 80 ? "score--high" : report.matchScore >= 60 ? "score--mid" : "score--low"}`}
+                >
+                  Match Score: {report.matchScore}%
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    );
+  };
+
   if (isGenerating) {
     return (
       <main className="loading-screen">
@@ -203,6 +282,33 @@ const Home = () => {
     <div className="home-page">
       {/* Page Header */}
       <header className="page-header">
+        <div className="page-header__mobile-bar">
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={mobileMenuOpen}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <span className="page-header__mobile-brand">Interview Master</span>
+        </div>
+
         <div className="page-header__content">
           <h1>
             Create Your Custom <span className="highlight">Interview Plan</span>
@@ -230,6 +336,54 @@ const Home = () => {
           </button>
         </div>
       </header>
+
+      {mobileMenuOpen && (
+        <div
+          className="mobile-drawer-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <aside
+            className="mobile-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation Menu"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mobile-drawer__header">
+              <h3>Menu</h3>
+              <button
+                type="button"
+                className="mobile-drawer__close"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close menu"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="mobile-drawer__account">
+              {user?.username ? (
+                <span className="page-header__user">
+                  Signed in as {user.username}
+                  {user.isDemo ? <em className="demo-pill">Demo</em> : null}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className="logout-btn"
+                onClick={handleLogoutClick}
+                disabled={authLoading}
+              >
+                Logout
+              </button>
+            </div>
+
+            <div className="mobile-drawer__body">
+              {renderRecentReports("recent-reports--drawer")}
+            </div>
+          </aside>
+        </div>
+      )}
 
       {user?.isDemo && (
         <div className="demo-banner">
@@ -326,8 +480,8 @@ const Home = () => {
                 <span className="dropzone__icon">
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
-                    width="28"
-                    height="28"
+                    width="22"
+                    height="22"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -340,16 +494,20 @@ const Home = () => {
                     <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" />
                   </svg>
                 </span>
-                <p className="dropzone__title">
-                  {selectedResumeName
-                    ? "Resume selected"
-                    : "Click to upload or drag & drop"}
-                </p>
-                <p className="dropzone__subtitle">
-                  {selectedResumeName
-                    ? `Selected file: ${selectedResumeName}`
-                    : `PDF only (Max 3MB, ${MAX_RESUME_PAGES} pages)`}
-                </p>
+                {selectedResumeName ? (
+                  <p className="dropzone__filename" title={selectedResumeName}>
+                    {selectedResumeName}
+                  </p>
+                ) : (
+                  <div className="dropzone__text">
+                    <p className="dropzone__title">
+                      Click to upload or drag &amp; drop
+                    </p>
+                    <p className="dropzone__subtitle">
+                      PDF only (Max 3MB, {MAX_RESUME_PAGES} pages)
+                    </p>
+                  </div>
+                )}
                 <input
                   ref={resumeInputRef}
                   hidden
@@ -396,8 +554,8 @@ const Home = () => {
               <span className="info-box__icon">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="16"
-                  height="16"
+                  width="14"
+                  height="14"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                 >
@@ -421,10 +579,8 @@ const Home = () => {
                 </svg>
               </span>
               <p>
-                <strong>Privacy &amp; Retention:</strong> Extracted resume text
-                and descriptions are sent to Google Gemini to build your report
-                and saved under your account. You can permanently delete any
-                saved report and its resume data at any time.
+                <strong>Privacy:</strong> Inputs are processed by Gemini and
+                saved to your account; delete anytime.
               </p>
             </div>
           </div>
@@ -482,71 +638,8 @@ const Home = () => {
         </div>
       </div>
 
-      {/* Recent Reports List */}
-      {interviewLoading && reports.length === 0 ? (
-        <section className="recent-reports">
-          <p className="reports-loading">Loading your recent interview plans...</p>
-        </section>
-      ) : (
-        reports.length > 0 && (
-          <section className="recent-reports">
-            <button
-              type="button"
-              className="recent-reports__toggle"
-              onClick={() => setIsRecentOpen((prev) => !prev)}
-              aria-expanded={isRecentOpen}
-            >
-              <span className="recent-reports__heading">
-                <h2>My Recent Interview Plans</h2>
-                <span className="recent-reports__count">{reports.length}</span>
-              </span>
-              <span
-                className={`recent-reports__chevron ${isRecentOpen ? "recent-reports__chevron--open" : ""}`}
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </span>
-            </button>
-            {isRecentOpen && (
-              <ul className="reports-list">
-                {reports.map((report) => (
-                  <li
-                    key={report._id}
-                    className="report-item"
-                    onClick={() => navigate(`/interview/${report._id}`)}
-                  >
-                    <h3>
-                      {report.title || "Untitled Position"}
-                      {report.isSampleSeed && (
-                        <span className="report-sample-badge">Sample</span>
-                      )}
-                    </h3>
-                    <p className="report-meta">
-                      Generated on {formatReportDate(report.createdAt)}
-                    </p>
-                    <p
-                      className={`match-score ${report.matchScore >= 80 ? "score--high" : report.matchScore >= 60 ? "score--mid" : "score--low"}`}
-                    >
-                      Match Score: {report.matchScore}%
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )
-      )}
+      {/* Recent Reports List (Desktop) */}
+      {renderRecentReports("recent-reports--desktop")}
 
       {/* Page Footer */}
       <footer className="page-footer">

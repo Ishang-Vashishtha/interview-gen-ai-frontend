@@ -48,6 +48,16 @@ $font-stack:
   justify-content: space-between;
   gap: 1rem;
 
+  &__mobile-bar {
+    display: none;
+  }
+
+  &__mobile-brand {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: $text-primary;
+  }
+
   &__content {
     text-align: center;
     flex: 1;
@@ -288,13 +298,10 @@ $font-stack:
   }
 
   &--left {
-    position: relative;
-
     .char-counter {
-      position: absolute;
-      bottom: 2.25rem;
-      right: 2rem;
-      font-size: 0.75rem;
+      align-self: flex-end;
+      margin-top: -0.5rem;
+      font-size: 0.72rem;
       color: $text-muted;
     }
   }
@@ -371,14 +378,14 @@ $font-stack:
 
 .dropzone {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  padding: 1.5rem 1rem;
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem;
   background-color: $bg-input;
-  border: 2px dashed $border-color;
-  border-radius: 0.6rem;
+  border: 1.5px dashed $border-color;
+  border-radius: 0.55rem;
   cursor: pointer;
   transition:
     border-color 0.2s,
@@ -396,20 +403,39 @@ $font-stack:
 
   &__icon {
     color: $accent;
-    margin-bottom: 0.25rem;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
   }
 
   &__title {
-    font-size: 0.875rem;
+    font-size: 0.82rem;
     font-weight: 500;
     color: $text-primary;
     margin: 0;
   }
 
   &__subtitle {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     color: $text-muted;
     margin: 0;
+  }
+
+  &__filename {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: $text-primary;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
   }
 }
 
@@ -444,24 +470,25 @@ $font-stack:
 // ── Info Box ──────────────────────────────────────────────────────────────────
 .info-box {
   display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.75rem 1rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
   background-color: $info-bg;
   border: 1px solid $info-border;
-  border-radius: 0.5rem;
+  border-radius: 0.45rem;
 
   &__icon {
     flex-shrink: 0;
     color: #4a90e2;
-    margin-top: 1px;
+    display: flex;
+    align-items: center;
   }
 
   p {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: 0.72rem;
     color: #8ab4f8;
-    line-height: 1.5;
+    line-height: 1.35;
 
     strong {
       color: $text-primary;
@@ -746,37 +773,133 @@ $font-stack:
   }
 }
 
+.mobile-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 0.5rem;
+  border: 1px solid $border-color;
+  background-color: $bg-card;
+  color: $text-primary;
+  cursor: pointer;
+
+  &:hover {
+    border-color: rgba($accent, 0.5);
+  }
+}
+
+.mobile-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(2px);
+  z-index: 80;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.mobile-drawer {
+  width: min(320px, 86vw);
+  height: 100%;
+  background-color: $bg-card;
+  border-right: 1px solid $border-color;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid $border-color;
+
+    h3 {
+      margin: 0;
+      font-size: 1rem;
+      color: $text-primary;
+    }
+  }
+
+  &__close {
+    background: none;
+    border: none;
+    color: $text-muted;
+    font-size: 1.45rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  &__account {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid $border-color;
+    background-color: $bg-panel;
+
+    .logout-btn {
+      width: 100%;
+    }
+  }
+
+  &__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.9rem 1rem;
+  }
+}
+
+.recent-reports--drawer {
+  .recent-reports__toggle {
+    padding: 0.7rem 0.85rem;
+  }
+
+  .reports-list .report-item {
+    flex: 1 1 100%;
+  }
+}
+
 @media (max-width: 768px) {
   .home-page {
-    padding: 1.5rem 0.9rem 2rem;
-    gap: 1.25rem;
+    padding: 1rem 0.85rem 2rem;
+    gap: 1rem;
     justify-content: flex-start;
   }
 
   .page-header {
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
+    gap: 0.75rem;
+
+    &__mobile-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+    }
+
+    &__content {
+      text-align: left;
+    }
 
     h1 {
-      font-size: 1.65rem;
+      font-size: 1.45rem;
     }
 
     p {
-      font-size: 0.88rem;
+      font-size: 0.84rem;
+      margin: 0;
     }
 
     &__actions {
-      width: 100%;
-      flex-direction: row;
-      flex-wrap: wrap;
-      justify-content: center;
-      align-items: center;
-      min-width: 0;
+      display: none;
     }
+  }
 
-    &__user {
-      text-align: center;
-    }
+  .recent-reports--desktop {
+    display: none;
   }
 
   .interview-card {
@@ -788,7 +911,7 @@ $font-stack:
     &__footer {
       flex-direction: column;
       align-items: stretch;
-      padding: 1rem;
+      padding: 0.9rem 1rem;
 
       .footer-left {
         justify-content: space-between;
@@ -807,12 +930,16 @@ $font-stack:
   }
 
   .panel {
-    padding: 1.1rem;
+    padding: 1rem;
+
+    &--left .panel__textarea {
+      min-height: 210px;
+    }
   }
 
   .dropzone {
-    min-height: 130px;
-    padding: 1.1rem 0.85rem;
+    padding: 0.6rem 0.75rem;
+    justify-content: flex-start;
   }
 
   .progress-card {
@@ -829,8 +956,8 @@ $font-stack:
 
 @media (max-height: 740px) {
   .home-page {
-    padding: 1.5rem 1.25rem;
-    gap: 1.15rem;
+    padding: 1.25rem 1rem;
+    gap: 1rem;
     justify-content: flex-start;
   }
 
@@ -839,11 +966,7 @@ $font-stack:
   }
 
   .panel {
-    padding: 1.15rem;
-    gap: 0.75rem;
-  }
-
-  .dropzone {
-    min-height: 120px;
+    padding: 1.1rem;
+    gap: 0.7rem;
   }
 }
