@@ -6,6 +6,7 @@ import { useAuth } from "../../auth/hooks/useAuth.js";
 
 const MAX_USER_ANSWER_CHARS = 2000;
 const MAX_COACH_MESSAGE_CHARS = 1000;
+const MAX_RESUME_REVISION_CHARS = 500;
 
 function getSpeechRecognitionClass() {
   if (typeof window === "undefined") return null;
@@ -715,6 +716,8 @@ const Interview = () => {
   const [resumeLoading, setResumeLoading] = useState(false);
   const [resumeError, setResumeError] = useState("");
   const [copiedLatex, setCopiedLatex] = useState(false);
+  const [showRegenerateBox, setShowRegenerateBox] = useState(false);
+  const [revisionInstructions, setRevisionInstructions] = useState("");
 
   const coachEndRef = useRef(null);
   const streamBufferRef = useRef("");
@@ -932,7 +935,10 @@ const Interview = () => {
     setCoachSuggestions(DEFAULT_COACH_PROMPTS);
   };
 
-  const handleOpenTailoredResume = async (regenerate = false) => {
+  const handleOpenTailoredResume = async (
+    regenerate = false,
+    changeInstructions = "",
+  ) => {
     if (user?.isDemo) return;
     setResumeModalOpen(true);
     setResumeError("");
@@ -942,7 +948,11 @@ const Interview = () => {
     }
 
     setResumeLoading(true);
-    const result = await getTailoredResume({ interviewId, regenerate });
+    const result = await getTailoredResume({
+      interviewId,
+      regenerate,
+      changeInstructions,
+    });
     setResumeLoading(false);
 
     if (result.success) {
@@ -951,6 +961,10 @@ const Interview = () => {
         data: result.tailoredResume,
         latex: result.latexCode,
       });
+      if (regenerate) {
+        setShowRegenerateBox(false);
+        setRevisionInstructions("");
+      }
     } else {
       setResumeError(result.error || "Failed to load tailored resume.");
     }
@@ -1787,6 +1801,59 @@ const Interview = () => {
                     )}
                   </div>
 
+                  {showRegenerateBox && (
+                    <form
+                      className="resume-revision-box"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        handleOpenTailoredResume(true, revisionInstructions);
+                      }}
+                    >
+                      <div className="resume-revision-box__head">
+                        <label htmlFor="resume-revision-input">
+                          What changes do you need in the resume?
+                        </label>
+                        <span>
+                          {revisionInstructions.length} /{" "}
+                          {MAX_RESUME_REVISION_CHARS}
+                        </span>
+                      </div>
+                      <textarea
+                        id="resume-revision-input"
+                        value={revisionInstructions}
+                        onChange={(e) =>
+                          setRevisionInstructions(e.target.value)
+                        }
+                        maxLength={MAX_RESUME_REVISION_CHARS}
+                        rows={2}
+                        placeholder="e.g., Make bullets more concise to fit 1 page, emphasize backend Node/Redis work, or omit summary..."
+                        disabled={resumeLoading}
+                      />
+                      <div className="resume-revision-box__actions">
+                        <button
+                          type="button"
+                          className="resume-sec-btn"
+                          onClick={() => {
+                            setShowRegenerateBox(false);
+                            setRevisionInstructions("");
+                          }}
+                          disabled={resumeLoading}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="button primary-button"
+                          disabled={resumeLoading}
+                        >
+                          {resumeLoading
+                            ? "Regenerating..."
+                            : "Apply & Regenerate"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
                   <div className="resume-modal__footer">
                     <div className="resume-modal__footer-left">
                       <button
@@ -1808,7 +1875,7 @@ const Interview = () => {
                       <button
                         type="button"
                         className="resume-sec-btn"
-                        onClick={() => handleOpenTailoredResume(true)}
+                        onClick={() => setShowRegenerateBox((prev) => !prev)}
                         disabled={resumeLoading || downloading}
                       >
                         Regenerate

@@ -305,13 +305,14 @@ export const useInterview = () => {
   );
 
   const getTailoredResume = useCallback(
-    async ({ interviewId, regenerate = false }) => {
+    async ({ interviewId, regenerate = false, changeInstructions = "" }) => {
       if (!interviewId) return { success: false, error: "Invalid report ID." };
       setError(null);
       try {
         const response = await fetchTailoredResume({
           interviewId,
           regenerate,
+          changeInstructions,
         });
         if (response?.tailoredResume) {
           setReport((prev) =>

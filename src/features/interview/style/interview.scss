@@ -1862,3 +1862,54 @@ $severity-low: #3fb950;
   overflow-x: auto;
   white-space: pre;
 }
+
+.resume-revision-box {
+  padding: 0.85rem 1.35rem;
+  border-top: 1px solid $border-color;
+  background-color: $bg-card;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+
+    label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: $text-primary;
+    }
+
+    span {
+      font-size: 0.72rem;
+      color: $text-muted;
+    }
+  }
+
+  textarea {
+    width: 100%;
+    background-color: $bg-input;
+    border: 1px solid $border-color;
+    border-radius: 0.45rem;
+    padding: 0.55rem 0.75rem;
+    color: $text-primary;
+    font-family: $font-stack;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    resize: vertical;
+    outline: none;
+
+    &:focus {
+      border-color: #38bdf8;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+}

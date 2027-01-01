@@ -266,11 +266,12 @@ export const clearCoachHistory = async (interviewId) => {
 export const fetchTailoredResume = async ({
   interviewId,
   regenerate = false,
+  changeInstructions = "",
 }) => {
   try {
     const response = await api.post(
       `/api/interview/report/${interviewId}/tailored-resume`,
-      { regenerate },
+      { regenerate, changeInstructions },
     );
     return response.data;
   } catch (error) {
