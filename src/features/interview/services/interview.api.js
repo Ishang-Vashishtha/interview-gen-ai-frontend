@@ -140,29 +140,6 @@ export const updateRoadmapProgress = async ({
 };
 
 /**
- * @description Service to send a follow-up question to the grounded interview coach.
- */
-export const askInterviewCoach = async ({
-  interviewId,
-  message,
-  activeSection,
-  pinnedItem,
-}) => {
-  try {
-    const response = await api.post(
-      `/api/interview/report/${interviewId}/coach`,
-      { message, activeSection, pinnedItem },
-    );
-    return response.data;
-  } catch (error) {
-    throw new Error(
-      await extractErrorMessage(error, "Failed to reach the interview coach."),
-      { cause: error },
-    );
-  }
-};
-
-/**
  * @description Service to stream a follow-up answer from the interview coach over SSE.
  */
 export const streamInterviewCoach = async ({

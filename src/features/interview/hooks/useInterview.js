@@ -5,7 +5,6 @@ import {
   deleteInterviewReport,
   evaluateAnswer,
   updateRoadmapProgress,
-  askInterviewCoach,
   streamInterviewCoach,
   clearCoachHistory,
   generateResumePdf,
@@ -212,36 +211,6 @@ export const useInterview = () => {
     [setError, setReport],
   );
 
-  const sendCoachMessage = useCallback(
-    async ({ interviewId, message, activeSection, pinnedItem }) => {
-      setError(null);
-      try {
-        const response = await askInterviewCoach({
-          interviewId,
-          message,
-          activeSection,
-          pinnedItem,
-        });
-        if (response?.coachMessages) {
-          setReport((prev) =>
-            prev ? { ...prev, coachMessages: response.coachMessages } : prev,
-          );
-        }
-        return {
-          success: true,
-          reply: response?.reply,
-          suggestedPrompts: response?.suggestedPrompts || [],
-          contextLabel: response?.contextLabel,
-        };
-      } catch (err) {
-        const errMessage = err.message || "Failed to reach the interview coach.";
-        setError(errMessage);
-        return { success: false, error: errMessage };
-      }
-    },
-    [setError, setReport],
-  );
-
   const streamCoachMessage = useCallback(
     async ({
       interviewId,
@@ -363,7 +332,6 @@ export const useInterview = () => {
     deleteReport,
     submitAnswerEvaluation,
     toggleRoadmapTask,
-    sendCoachMessage,
     streamCoachMessage,
     syncCoachMessages,
     resetCoachHistory,

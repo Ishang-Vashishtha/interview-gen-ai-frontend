@@ -6,7 +6,6 @@ import {
   verifyOtp,
   resendOtp,
   logout,
-  getMe,
 } from "../services/auth.api";
 
 export const useAuth = () => {
@@ -110,20 +109,6 @@ export const useAuth = () => {
     }
   }, [setError, setLoading, setUser]);
 
-  const handleGetMe = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await getMe();
-      setUser(data.user);
-      return data.user;
-    } catch {
-      setUser(null);
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, [setLoading, setUser]);
-
   return {
     user,
     loading,
@@ -134,6 +119,5 @@ export const useAuth = () => {
     handleVerifyOtp,
     handleResendOtp,
     handleLogout,
-    handleGetMe,
   };
 };
