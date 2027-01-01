@@ -875,7 +875,9 @@ $severity-low: #3fb950;
   cursor: pointer;
 
   input[type="checkbox"] {
-    margin-top: 0.22rem;
+    width: 15px;
+    height: 15px;
+    margin-top: 0.2rem;
     accent-color: $accent;
     cursor: pointer;
     flex-shrink: 0;
@@ -2108,6 +2110,65 @@ $severity-low: #3fb950;
   .roadmap-scroll {
     overflow-y: visible;
     padding-right: 0;
+  }
+
+  .roadmap-progress {
+    padding: 0.7rem 0.85rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .roadmap-day {
+    padding: 0.65rem 0 0.95rem 1.75rem;
+    gap: 0.55rem;
+
+    &:not(:last-child)::before {
+      left: 7px;
+      top: 1.35rem;
+      bottom: -0.95rem;
+    }
+
+    &__dot {
+      left: 0;
+      top: 0.8rem;
+      width: 16px;
+      height: 16px;
+    }
+
+    &__header {
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem 0.5rem;
+    }
+
+    &__badge {
+      order: 1;
+    }
+
+    &__time {
+      order: 2;
+    }
+
+    &__coach-btn {
+      order: 3;
+      margin-left: auto;
+      padding: 0.22rem 0.6rem;
+    }
+
+    &__focus {
+      order: 4;
+      flex: 1 0 100%;
+      font-size: 0.93rem;
+      line-height: 1.35;
+    }
+
+    &__deliverable {
+      font-size: 0.8rem;
+      padding: 0.45rem 0.65rem;
+    }
+
+    &__tasks li {
+      font-size: 0.82rem;
+    }
   }
 
   .match-score {
