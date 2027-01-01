@@ -112,6 +112,28 @@ $severity-low: #3fb950;
     }
   }
 
+  &__delete {
+    padding: 0.6rem 0.9rem;
+    border-radius: 0.55rem;
+    border: 1px solid rgba($severity-high, 0.35);
+    background: rgba($severity-high, 0.08);
+    color: $severity-high;
+    font-family: $font-stack;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, opacity 0.2s;
+
+    &:hover:not(:disabled) {
+      background: rgba($severity-high, 0.16);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+
   &__back {
     display: inline-flex;
     align-items: center;
@@ -265,13 +287,48 @@ $severity-low: #3fb950;
     margin-top: 2px;
   }
 
-  &__question {
+  &__title-wrap {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  &__question {
     margin: 0;
     font-size: 0.9rem;
     font-weight: 500;
     color: $text-primary;
     line-height: 1.5;
+  }
+
+  &__mapped {
+    font-size: 0.72rem;
+    font-weight: 600;
+    width: fit-content;
+    padding: 0.15rem 0.5rem;
+    border-radius: 0.3rem;
+    border: 1px solid $border-color;
+    color: $text-muted;
+    background-color: rgba($text-muted, 0.08);
+
+    &--gap {
+      color: $severity-medium;
+      background-color: rgba($severity-medium, 0.1);
+      border-color: rgba($severity-medium, 0.25);
+    }
+
+    &--resume_claim {
+      color: #38bdf8;
+      background-color: rgba(#38bdf8, 0.1);
+      border-color: rgba(#38bdf8, 0.25);
+    }
+
+    &--jd_requirement {
+      color: #a78bfa;
+      background-color: rgba(#a78bfa, 0.1);
+      border-color: rgba(#a78bfa, 0.25);
+    }
   }
 
   &__chevron {
@@ -392,6 +449,29 @@ $severity-low: #3fb950;
     font-size: 0.95rem;
     font-weight: 600;
     color: $text-primary;
+    flex: 1;
+  }
+
+  &__time {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #38bdf8;
+    background-color: rgba(#38bdf8, 0.1);
+    border: 1px solid rgba(#38bdf8, 0.25);
+    padding: 0.15rem 0.5rem;
+    border-radius: 0.35rem;
+    white-space: nowrap;
+  }
+
+  &__deliverable {
+    margin: 0;
+    font-size: 0.82rem;
+    color: $text-primary;
+    background-color: $bg-panel;
+    border-left: 2px solid $accent;
+    padding: 0.45rem 0.7rem;
+    border-radius: 0 0.4rem 0.4rem 0;
+    line-height: 1.45;
   }
 
   &__tasks {
@@ -424,7 +504,7 @@ $severity-low: #3fb950;
 
 // ── Right Sidebar ─────────────────────────────────────────────────────────────
 .interview-sidebar {
-  width: 240px;
+  width: 270px;
   flex-shrink: 0;
   padding: 1.75rem 1.25rem;
   display: flex;
@@ -598,13 +678,137 @@ $severity-low: #3fb950;
   text-align: center;
 }
 
+.interview-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+
+  &__spinner {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 3px solid $border-color;
+    border-top-color: $accent;
+    animation: interview-spin 0.9s linear infinite;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.875rem;
+    color: $text-muted;
+  }
+}
+
+@keyframes interview-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.score-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+
+  &__label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: $text-muted;
+    margin: 0;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  &__item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  &__row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: $text-primary;
+  }
+
+  &__bar {
+    height: 6px;
+    border-radius: 999px;
+    background-color: $bg-panel;
+    overflow: hidden;
+  }
+
+  &__fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, $accent, #38bdf8);
+  }
+
+  &__evidence {
+    margin: 0;
+    font-size: 0.74rem;
+    color: $text-muted;
+    line-height: 1.4;
+  }
+}
+
+.skill-gaps__hint {
+  font-size: 0.65rem;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+
+.skill-gap-detail {
+  background-color: $bg-panel;
+  border: 1px solid $border-color;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  color: $text-muted;
+  line-height: 1.45;
+
+  &__title {
+    color: $text-primary;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  strong {
+    color: $text-primary;
+  }
+}
+
 .skill-tag {
   font-size: 0.775rem;
   font-weight: 500;
   padding: 0.3rem 0.7rem;
   border-radius: 0.4rem;
   border: 1px solid;
-  cursor: default;
+  cursor: pointer;
+  font-family: $font-stack;
+  transition: transform 0.1s, box-shadow 0.15s;
+
+  &--selected {
+    box-shadow: 0 0 0 2px rgba($text-primary, 0.35);
+  }
 
   &--high {
     color: $severity-high;

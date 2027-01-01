@@ -265,6 +265,31 @@ $font-stack:
 }
 
 // ── Section Label ─────────────────────────────────────────────────────────────
+.section-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.inline-counter {
+  font-size: 0.75rem;
+  color: $text-muted;
+}
+
+.clear-file-btn {
+  background: none;
+  border: none;
+  color: $accent-alt;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 .section-label {
   display: flex;
   align-items: center;
@@ -430,12 +455,39 @@ $font-stack:
       border: 1px solid $border-color;
       border-radius: 0.5rem;
       padding: 1rem;
-      flex: 1;
+      flex: 1 1 260px;
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
       cursor: pointer;
-      flex-shrink: 0;
+
+      &__top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .report-delete-btn {
+        background: rgba(255, 77, 77, 0.1);
+        border: 1px solid rgba(255, 77, 77, 0.3);
+        color: #ff6b6b;
+        border-radius: 0.35rem;
+        padding: 0.2rem 0.55rem;
+        font-size: 0.72rem;
+        font-weight: 600;
+        cursor: pointer;
+        flex-shrink: 0;
+
+        &:hover:not(:disabled) {
+          background: rgba(255, 77, 77, 0.2);
+        }
+
+        &:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+      }
 
       .match-score {
         font-size: 0.8rem;
@@ -443,6 +495,98 @@ $font-stack:
         color: $accent;
         align-items: flex-start;
       }
+    }
+  }
+}
+
+.reports-loading {
+  font-size: 0.9rem;
+  color: $text-muted;
+}
+
+.progress-card {
+  max-width: 460px;
+  width: 90%;
+  background-color: $bg-card;
+  border: 1px solid $border-color;
+  border-radius: 1rem;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1rem;
+
+  h1 {
+    font-size: 1.35rem;
+    color: $text-primary;
+    margin: 0;
+  }
+
+  &__subtitle {
+    margin: 0;
+    font-size: 0.875rem;
+    color: $text-muted;
+    line-height: 1.5;
+  }
+}
+
+.progress-spinner {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 3px solid $border-color;
+  border-top-color: $accent;
+  animation: home-spin 0.9s linear infinite;
+}
+
+@keyframes home-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.progress-steps {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  text-align: left;
+}
+
+.progress-step {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.85rem;
+  color: $text-muted;
+
+  &__dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background-color: $border-color;
+    flex-shrink: 0;
+  }
+
+  &--active {
+    color: $text-primary;
+    font-weight: 600;
+
+    .progress-step__dot {
+      background-color: $accent;
+      box-shadow: 0 0 0 4px rgba($accent, 0.2);
+    }
+  }
+
+  &--done {
+    color: #3fb950;
+
+    .progress-step__dot {
+      background-color: #3fb950;
     }
   }
 }

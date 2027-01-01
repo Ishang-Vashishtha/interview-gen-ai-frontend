@@ -2,6 +2,7 @@ import {
   getAllInterviewReports,
   generateInterviewReport,
   getInterviewReportById,
+  deleteInterviewReport,
   generateResumePdf,
 } from "../services/interview.api";
 import { useCallback, useContext } from "react";
@@ -88,6 +89,23 @@ export const useInterview = () => {
     }
   }, [setError, setLoading, setReports]);
 
+  const deleteReport = useCallback(
+    async (interviewId) => {
+      if (!interviewId) return false;
+      setError(null);
+      try {
+        await deleteInterviewReport(interviewId);
+        setReports((prev) => prev.filter((item) => item._id !== interviewId));
+        setReport((prev) => (prev?._id === interviewId ? null : prev));
+        return true;
+      } catch (err) {
+        setError(err.message || "Failed to delete interview report.");
+        return false;
+      }
+    },
+    [setError, setReport, setReports],
+  );
+
   const getResumePdf = useCallback(
     async (interviewReportId) => {
       setDownloading(true);
@@ -125,6 +143,7 @@ export const useInterview = () => {
     generateReport,
     getReportById,
     getReports,
+    deleteReport,
     getResumePdf,
   };
 };

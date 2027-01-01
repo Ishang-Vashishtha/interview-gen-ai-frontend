@@ -65,14 +65,39 @@ const NAV_ITEMS = [
   },
 ];
 
+const MAPPED_TYPE_LABELS = {
+  gap: "Gap",
+  resume_claim: "Resume Claim",
+  jd_requirement: "JD Requirement",
+};
+
+const BREAKDOWN_LABELS = [
+  { key: "skillsMatch", label: "Skills" },
+  { key: "experienceMatch", label: "Experience" },
+  { key: "projectRelevance", label: "Projects" },
+  { key: "domainFit", label: "Domain Fit" },
+];
+
 // ── Sub-components ────────────────────────────────────────────────────────────
 const QuestionCard = ({ item, index }) => {
   const [open, setOpen] = useState(false);
+  const mappedLabel = MAPPED_TYPE_LABELS[item.mappedToType];
+
   return (
     <div className="q-card">
       <div className="q-card__header" onClick={() => setOpen((o) => !o)}>
         <span className="q-card__index">Q{index + 1}</span>
-        <p className="q-card__question">{item.question}</p>
+        <div className="q-card__title-wrap">
+          <p className="q-card__question">{item.question}</p>
+          {item.mappedReference && (
+            <span
+              className={`q-card__mapped q-card__mapped--${item.mappedToType || "jd_requirement"}`}
+            >
+              {mappedLabel ? `${mappedLabel}: ` : ""}
+              {item.mappedReference}
+            </span>
+          )}
+        </div>
         <span
           className={`q-card__chevron ${open ? "q-card__chevron--open" : ""}`}
         >
@@ -116,7 +141,15 @@ const RoadMapDay = ({ day }) => (
     <div className="roadmap-day__header">
       <span className="roadmap-day__badge">Day {day.day}</span>
       <h3 className="roadmap-day__focus">{day.focus}</h3>
+      {day.timeBudget && (
+        <span className="roadmap-day__time">{day.timeBudget}</span>
+      )}
     </div>
+    {day.deliverable && (
+      <p className="roadmap-day__deliverable">
+        <strong>Deliverable:</strong> {day.deliverable}
+      </p>
+    )}
     <ul className="roadmap-day__tasks">
       {(day.tasks || []).map((task, i) => (
         <li key={i}>
@@ -131,8 +164,17 @@ const RoadMapDay = ({ day }) => (
 // ── Main Component ────────────────────────────────────────────────────────────
 const Interview = () => {
   const [activeNav, setActiveNav] = useState("technical");
-  const { report, getReportById, loading, error, getResumePdf, downloading } =
-    useInterview();
+  const [selectedGap, setSelectedGap] = useState({ id: null, index: null });
+  const [isDeleting, setIsDeleting] = useState(false);
+  const {
+    report,
+    getReportById,
+    deleteReport,
+    loading,
+    error,
+    getResumePdf,
+    downloading,
+  } = useInterview();
   const { loading: authLoading, user, handleLogout } = useAuth();
   const { interviewId } = useParams();
   const navigate = useNavigate();
@@ -143,15 +185,32 @@ const Interview = () => {
     }
   }, [getReportById, interviewId]);
 
+  const selectedGapIndex =
+    selectedGap.id === interviewId ? selectedGap.index : null;
+
   const handleLogoutClick = async () => {
     await handleLogout();
     navigate("/login", { replace: true });
   };
 
+  const handleDeleteReport = async () => {
+    if (!interviewId) return;
+    setIsDeleting(true);
+    const deleted = await deleteReport(interviewId);
+    setIsDeleting(false);
+    if (deleted) {
+      navigate("/", { replace: true });
+    }
+  };
+
   if (downloading) {
     return (
       <main className="loading-screen">
-        <h1>Generating your tailored PDF...</h1>
+        <div className="interview-loader">
+          <div className="interview-loader__spinner" aria-hidden="true" />
+          <h1>Generating your tailored PDF...</h1>
+          <p>Formatting your ATS-friendly resume based on this job target.</p>
+        </div>
       </main>
     );
   }
@@ -159,7 +218,10 @@ const Interview = () => {
   if (loading) {
     return (
       <main className="loading-screen">
-        <h1>Loading your interview plan...</h1>
+        <div className="interview-loader">
+          <div className="interview-loader__spinner" aria-hidden="true" />
+          <h1>Loading your interview plan...</h1>
+        </div>
       </main>
     );
   }
@@ -199,6 +261,13 @@ const Interview = () => {
   const behavioralQuestions = report.behavioralQuestions || [];
   const preparationPlan = report.preparationPlan || [];
   const skillGaps = report.skillGaps || [];
+  const breakdownItems = BREAKDOWN_LABELS.map((item) => ({
+    ...item,
+    data: report.scoreBreakdown?.[item.key],
+  })).filter((item) => item.data && typeof item.data.score === "number");
+
+  const activeGap =
+    selectedGapIndex !== null ? skillGaps[selectedGapIndex] : null;
 
   return (
     <div className="interview-page">
@@ -238,6 +307,14 @@ const Interview = () => {
                 disabled={authLoading}
               >
                 Logout
+              </button>
+              <button
+                type="button"
+                className="interview-nav__delete"
+                onClick={handleDeleteReport}
+                disabled={isDeleting}
+              >
+                {isDeleting ? "Deleting..." : "Delete Report"}
               </button>
             </div>
           </div>
@@ -329,21 +406,88 @@ const Interview = () => {
             <p className={`match-score__sub ${scoreColor}`}>{scoreSummary}</p>
           </div>
 
+          {breakdownItems.length > 0 && (
+            <>
+              <div className="sidebar-divider" />
+              <div className="score-breakdown">
+                <p className="score-breakdown__label">Grounded Breakdown</p>
+                <div className="score-breakdown__list">
+                  {breakdownItems.map(({ key, label, data }) => (
+                    <div key={key} className="score-breakdown__item">
+                      <div className="score-breakdown__row">
+                        <span>{label}</span>
+                        <span>{data.score}%</span>
+                      </div>
+                      <div className="score-breakdown__bar">
+                        <div
+                          className="score-breakdown__fill"
+                          style={{
+                            width: `${Math.min(100, Math.max(0, data.score))}%`,
+                          }}
+                        />
+                      </div>
+                      <p className="score-breakdown__evidence">
+                        {data.evidence}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
           <div className="sidebar-divider" />
 
           {/* Skill Gaps */}
           <div className="skill-gaps">
-            <p className="skill-gaps__label">Skill Gaps</p>
+            <p className="skill-gaps__label">
+              Skill Gaps{" "}
+              {skillGaps.some((g) => g.jdQuote || g.howToBridge) && (
+                <span className="skill-gaps__hint">(click for evidence)</span>
+              )}
+            </p>
             <div className="skill-gaps__list">
               {skillGaps.map((gap, i) => (
-                <span
+                <button
+                  type="button"
                   key={i}
-                  className={`skill-tag skill-tag--${gap.severity}`}
+                  onClick={() =>
+                    setSelectedGap((prev) => ({
+                      id: interviewId,
+                      index:
+                        prev.id === interviewId && prev.index === i ? null : i,
+                    }))
+                  }
+                  className={`skill-tag skill-tag--${gap.severity} ${selectedGapIndex === i ? "skill-tag--selected" : ""}`}
                 >
                   {gap.skill}
-                </span>
+                </button>
               ))}
             </div>
+
+            {activeGap &&
+              (activeGap.jdQuote ||
+                activeGap.resumeEvidence ||
+                activeGap.howToBridge) && (
+                <div className="skill-gap-detail">
+                  <p className="skill-gap-detail__title">{activeGap.skill}</p>
+                  {activeGap.jdQuote && (
+                    <p>
+                      <strong>JD:</strong> {activeGap.jdQuote}
+                    </p>
+                  )}
+                  {activeGap.resumeEvidence && (
+                    <p>
+                      <strong>Profile:</strong> {activeGap.resumeEvidence}
+                    </p>
+                  )}
+                  {activeGap.howToBridge && (
+                    <p>
+                      <strong>Bridge:</strong> {activeGap.howToBridge}
+                    </p>
+                  )}
+                </div>
+              )}
           </div>
         </aside>
       </div>

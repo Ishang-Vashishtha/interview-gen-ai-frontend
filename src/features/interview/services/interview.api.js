@@ -64,6 +64,21 @@ export const getInterviewReportById = async (interviewId) => {
 };
 
 /**
+ * @description Service to delete an interview report and its stored resume data by interviewId.
+ */
+export const deleteInterviewReport = async (interviewId) => {
+  try {
+    const response = await api.delete(`/api/interview/report/${interviewId}`);
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      await extractErrorMessage(error, "Failed to delete interview report."),
+      { cause: error },
+    );
+  }
+};
+
+/**
  * @description Service to get all interview reports of logged in user.
  */
 export const getAllInterviewReports = async () => {
