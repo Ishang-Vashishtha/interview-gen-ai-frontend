@@ -445,10 +445,67 @@ $font-stack:
   width: 100%;
   max-width: 900px;
 
+  &__toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.85rem 1.1rem;
+    background-color: $bg-card;
+    border: 1px solid $border-color;
+    border-radius: 0.65rem;
+    color: $text-primary;
+    font-family: $font-stack;
+    cursor: pointer;
+    transition: border-color 0.2s, background-color 0.2s;
+
+    &:hover {
+      border-color: rgba($accent, 0.45);
+      background-color: $bg-panel;
+    }
+  }
+
+  &__heading {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+
+    h2 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin: 0;
+    }
+  }
+
+  &__count {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: $accent;
+    background-color: rgba($accent, 0.12);
+    border: 1px solid rgba($accent, 0.25);
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+  }
+
+  &__chevron {
+    display: flex;
+    align-items: center;
+    color: $text-muted;
+    transition: transform 0.2s, color 0.2s;
+
+    &--open {
+      transform: rotate(180deg);
+      color: $accent;
+    }
+  }
+
   .reports-list {
     display: flex;
     gap: 0.75rem;
     flex-wrap: wrap;
+    list-style: none;
+    padding: 0;
+    margin: 0;
 
     .report-item {
       background-color: $bg-card;
@@ -460,40 +517,42 @@ $font-stack:
       flex-direction: column;
       gap: 0.5rem;
       cursor: pointer;
+      transition: border-color 0.2s;
 
-      &__top {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 0.75rem;
+      &:hover {
+        border-color: rgba($accent, 0.4);
       }
 
-      .report-delete-btn {
-        background: rgba(255, 77, 77, 0.1);
-        border: 1px solid rgba(255, 77, 77, 0.3);
-        color: #ff6b6b;
-        border-radius: 0.35rem;
-        padding: 0.2rem 0.55rem;
-        font-size: 0.72rem;
-        font-weight: 600;
-        cursor: pointer;
-        flex-shrink: 0;
+      h3 {
+        margin: 0;
+        font-size: 0.95rem;
+        color: $text-primary;
+      }
 
-        &:hover:not(:disabled) {
-          background: rgba(255, 77, 77, 0.2);
-        }
-
-        &:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
+      .report-meta {
+        margin: 0;
+        font-size: 0.78rem;
+        color: $text-muted;
       }
 
       .match-score {
-        font-size: 0.8rem;
+        margin: 0;
+        font-size: 0.82rem;
         font-weight: 600;
         color: $accent;
         align-items: flex-start;
+
+        &.score--high {
+          color: #3fb950;
+        }
+
+        &.score--mid {
+          color: #f5a623;
+        }
+
+        &.score--low {
+          color: #ff4d4d;
+        }
       }
     }
   }

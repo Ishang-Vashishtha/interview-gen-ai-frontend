@@ -31,7 +31,6 @@ const Home = () => {
     setError: setInterviewError,
     generateReport,
     getReports,
-    deleteReport,
     reports,
   } = useInterview();
   const { user, loading: authLoading, handleLogout } = useAuth();
@@ -42,7 +41,7 @@ const Home = () => {
   const [validationError, setValidationError] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationStep, setGenerationStep] = useState(0);
-  const [deletingId, setDeletingId] = useState(null);
+  const [isRecentOpen, setIsRecentOpen] = useState(false);
   const resumeInputRef = useRef();
 
   const navigate = useNavigate();
@@ -159,13 +158,6 @@ const Home = () => {
       setIsGenerating(false);
       setGenerationStep(0);
     }
-  };
-
-  const handleDeleteReportClick = async (event, reportId) => {
-    event.stopPropagation();
-    setDeletingId(reportId);
-    await deleteReport(reportId);
-    setDeletingId(null);
   };
 
   const handleLogoutClick = async () => {
@@ -465,37 +457,55 @@ const Home = () => {
       ) : (
         reports.length > 0 && (
           <section className="recent-reports">
-            <h2>My Recent Interview Plans</h2>
-            <ul className="reports-list">
-              {reports.map((report) => (
-                <li
-                  key={report._id}
-                  className="report-item"
-                  onClick={() => navigate(`/interview/${report._id}`)}
+            <button
+              type="button"
+              className="recent-reports__toggle"
+              onClick={() => setIsRecentOpen((prev) => !prev)}
+              aria-expanded={isRecentOpen}
+            >
+              <span className="recent-reports__heading">
+                <h2>My Recent Interview Plans</h2>
+                <span className="recent-reports__count">{reports.length}</span>
+              </span>
+              <span
+                className={`recent-reports__chevron ${isRecentOpen ? "recent-reports__chevron--open" : ""}`}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  <div className="report-item__top">
-                    <h3>{report.title || "Untitled Position"}</h3>
-                    <button
-                      type="button"
-                      className="report-delete-btn"
-                      onClick={(e) => handleDeleteReportClick(e, report._id)}
-                      disabled={deletingId === report._id}
-                      title="Delete report and stored resume data"
-                    >
-                      {deletingId === report._id ? "Deleting..." : "Delete"}
-                    </button>
-                  </div>
-                  <p className="report-meta">
-                    Generated on {formatReportDate(report.createdAt)}
-                  </p>
-                  <p
-                    className={`match-score ${report.matchScore >= 80 ? "score--high" : report.matchScore >= 60 ? "score--mid" : "score--low"}`}
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </span>
+            </button>
+            {isRecentOpen && (
+              <ul className="reports-list">
+                {reports.map((report) => (
+                  <li
+                    key={report._id}
+                    className="report-item"
+                    onClick={() => navigate(`/interview/${report._id}`)}
                   >
-                    Match Score: {report.matchScore}%
-                  </p>
-                </li>
-              ))}
-            </ul>
+                    <h3>{report.title || "Untitled Position"}</h3>
+                    <p className="report-meta">
+                      Generated on {formatReportDate(report.createdAt)}
+                    </p>
+                    <p
+                      className={`match-score ${report.matchScore >= 80 ? "score--high" : report.matchScore >= 60 ? "score--mid" : "score--low"}`}
+                    >
+                      Match Score: {report.matchScore}%
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         )
       )}
