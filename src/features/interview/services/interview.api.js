@@ -25,7 +25,7 @@ async function extractErrorMessage(error, fallback) {
     error?.code === "ECONNABORTED" ||
     /failed to fetch/i.test(error?.message || "")
   ) {
-    return "Unable to reach the server. Please check your connection and try again.";
+    return "Unable to reach server. Check your connection.";
   }
   return error?.message || fallback;
 }
@@ -188,13 +188,12 @@ export const streamInterviewCoach = async ({
     );
   } catch {
     throw new Error(
-      "Unable to reach the server. Please check your connection and try again.",
+      "Unable to reach server. Check your connection.",
     );
   }
 
   if (!response.ok) {
-    let errMessage =
-      "Interview Coach could not respond right now. Please try again in a moment.";
+    let errMessage = "Coach unavailable. Try again.";
     try {
       const errData = await response.json();
       if (errData?.message) errMessage = errData.message;
