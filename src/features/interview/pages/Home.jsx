@@ -234,10 +234,7 @@ const Home = () => {
 
       {user?.isDemo && (
         <div className="demo-banner">
-          <strong>Demo Mode Active:</strong> Explore the pre-seeded sample
-          report or generate up to <strong>2 custom reports/hr</strong> &amp;{" "}
-          <strong>10 AI coach/practice turns/hr</strong>. Tailored PDF export is
-          restricted to verified accounts.
+          <strong>Demo Mode Active:</strong> Restricted Mode
         </div>
       )}
 
@@ -442,25 +439,29 @@ const Home = () => {
             <span className="footer-info">
               AI-Powered Grounded Analysis &bull; 7-Day Plan
             </span>
-            <button
-              type="button"
-              className="sample-btn"
-              disabled={isSampleLoading || interviewLoading}
-              onClick={async () => {
-                setValidationError("");
-                setInterviewError(null);
-                setIsSampleLoading(true);
-                const sample = await loadSampleInput();
-                setIsSampleLoading(false);
-                if (sample) {
-                  setJobDescription(sample.jobDescription || "");
-                  setSelfDescription(sample.selfDescription || "");
-                  handleClearResume();
-                }
-              }}
-            >
-              {isSampleLoading ? "Loading Sample..." : "Load Sample JD & Profile"}
-            </button>
+            {user?.isDemo && (
+              <button
+                type="button"
+                className="sample-btn"
+                disabled={isSampleLoading || interviewLoading}
+                onClick={async () => {
+                  setValidationError("");
+                  setInterviewError(null);
+                  setIsSampleLoading(true);
+                  const sample = await loadSampleInput();
+                  setIsSampleLoading(false);
+                  if (sample) {
+                    setJobDescription(sample.jobDescription || "");
+                    setSelfDescription(sample.selfDescription || "");
+                    handleClearResume();
+                  }
+                }}
+              >
+                {isSampleLoading
+                  ? "Loading Sample..."
+                  : "Load Sample JD & Profile"}
+              </button>
+            )}
           </div>
           <button
             type="button"

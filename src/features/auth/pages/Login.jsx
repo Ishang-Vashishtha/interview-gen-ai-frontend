@@ -97,12 +97,17 @@ const Login = () => {
           onClick={handleDemoClick}
           disabled={submitting || demoLoading || loading}
         >
-          {demoLoading
-            ? "Starting Demo Session..."
-            : "Try Demo Account (No Signup)"}
+          {demoLoading ? (
+            <span className="demo-login-btn__loading">
+              <span className="btn-spinner" aria-hidden="true" />
+              Loading Demo...
+            </span>
+          ) : (
+            "Try Demo Account (No Signup)"
+          )}
         </button>
         <p className="demo-hint">
-          Includes a sample report + limited custom runs (no PDF export).
+          Explore in Restricted Mode without signing up.
         </p>
 
         <p>
