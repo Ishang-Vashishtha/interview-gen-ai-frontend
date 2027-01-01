@@ -104,6 +104,152 @@ const ChevronIcon = ({ open }) => (
   </svg>
 );
 
+const INLINE_TOKEN_REGEX = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g;
+
+function renderInlineMarkdown(text) {
+  if (!text) return null;
+  const parts = text.split(INLINE_TOKEN_REGEX);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return <code key={idx}>{part.slice(1, -1)}</code>;
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={idx}>{part.slice(1, -1)}</em>;
+    }
+    return part;
+  });
+}
+
+const CoachMessageContent = ({ content, showCursor = false }) => {
+  const lines = (content || "").replace(/\r\n?/g, "\n").split("\n");
+  const blocks = [];
+  let listType = null;
+  let listItems = [];
+  let paragraphLines = [];
+
+  const flushList = () => {
+    if (listItems.length > 0) {
+      blocks.push({ type: listType, items: listItems });
+      listType = null;
+      listItems = [];
+    }
+  };
+
+  const flushParagraph = () => {
+    if (paragraphLines.length > 0) {
+      blocks.push({ type: "p", lines: paragraphLines });
+      paragraphLines = [];
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trimEnd();
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      flushList();
+      flushParagraph();
+      continue;
+    }
+
+    const headingMatch = trimmed.match(/^#{1,4}\s+(.*)$/);
+    if (headingMatch) {
+      flushList();
+      flushParagraph();
+      blocks.push({ type: "h4", text: headingMatch[1] });
+      continue;
+    }
+
+    const ulMatch = trimmed.match(/^(?:\*|-|•)\s+(.*)$/);
+    if (ulMatch) {
+      flushParagraph();
+      if (listType && listType !== "ul") flushList();
+      listType = "ul";
+      listItems.push(ulMatch[1]);
+      continue;
+    }
+
+    const olMatch = trimmed.match(/^\d+\.\s+(.*)$/);
+    if (olMatch) {
+      flushParagraph();
+      if (listType && listType !== "ol") flushList();
+      listType = "ol";
+      listItems.push(olMatch[1]);
+      continue;
+    }
+
+    flushList();
+    paragraphLines.push(trimmed);
+  }
+
+  flushList();
+  flushParagraph();
+
+  if (blocks.length === 0) {
+    return (
+      <div className="coach-msg__body">
+        <p>
+          {content}
+          {showCursor && (
+            <span className="coach-typing-cursor" aria-hidden="true" />
+          )}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="coach-msg__body">
+      {blocks.map((block, blockIdx) => {
+        const isLastBlock = blockIdx === blocks.length - 1;
+        const cursorNode =
+          showCursor && isLastBlock ? (
+            <span className="coach-typing-cursor" aria-hidden="true" />
+          ) : null;
+
+        if (block.type === "h4") {
+          return (
+            <h4 key={blockIdx}>
+              {renderInlineMarkdown(block.text)}
+              {cursorNode}
+            </h4>
+          );
+        }
+
+        if (block.type === "ul" || block.type === "ol") {
+          const ListTag = block.type;
+          return (
+            <ListTag key={blockIdx}>
+              {block.items.map((itemText, itemIdx) => (
+                <li key={itemIdx}>
+                  {renderInlineMarkdown(itemText)}
+                  {itemIdx === block.items.length - 1 ? cursorNode : null}
+                </li>
+              ))}
+            </ListTag>
+          );
+        }
+
+        return (
+          <p key={blockIdx}>
+            {block.lines.map((pLine, lineIdx) => (
+              <span key={lineIdx}>
+                {lineIdx > 0 && <br />}
+                {renderInlineMarkdown(pLine)}
+              </span>
+            ))}
+            {cursorNode}
+          </p>
+        );
+      })}
+    </div>
+  );
+};
+
 // ── Sub-components ────────────────────────────────────────────────────────────
 const QuestionCard = ({
   item,
@@ -1125,7 +1271,7 @@ const Interview = () => {
                     {msg.contextLabel && (
                       <span className="coach-msg__ctx">{msg.contextLabel}</span>
                     )}
-                    <p>{msg.content}</p>
+                    <CoachMessageContent content={msg.content} />
                   </div>
                 ))}
 
@@ -1138,12 +1284,11 @@ const Interview = () => {
                         {streamingContextLabel}
                       </span>
                     )}
-                    <p>
-                      {streamingReply || "Thinking..."}
-                      {streamingReply && (
-                        <span className="coach-typing-cursor" aria-hidden="true" />
-                      )}
-                    </p>
+                    {streamingReply ? (
+                      <CoachMessageContent content={streamingReply} showCursor />
+                    ) : (
+                      <p>Thinking...</p>
+                    )}
                   </div>
                 )}
               </>

@@ -1378,6 +1378,57 @@ $severity-low: #3fb950;
     white-space: pre-wrap;
   }
 
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+
+    h4 {
+      margin: 0.15rem 0 0;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: $text-primary;
+    }
+
+    p {
+      margin: 0;
+      white-space: normal;
+      line-height: 1.55;
+    }
+
+    ul,
+    ol {
+      margin: 0;
+      padding-left: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+
+      li {
+        line-height: 1.5;
+      }
+    }
+
+    strong {
+      color: $text-primary;
+      font-weight: 650;
+    }
+
+    em {
+      font-style: italic;
+      color: $text-primary;
+    }
+
+    code {
+      font-size: 0.78rem;
+      padding: 0.08rem 0.35rem;
+      border-radius: 0.25rem;
+      background-color: rgba($bg-page, 0.7);
+      border: 1px solid $border-color;
+      color: #38bdf8;
+    }
+  }
+
   &__ctx {
     font-size: 0.68rem;
     font-weight: 600;
