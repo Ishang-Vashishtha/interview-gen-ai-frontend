@@ -11,7 +11,7 @@ import {
   generateResumePdf,
 } from "../services/interview.api";
 import { useCallback, useContext, useRef } from "react";
-import { InterviewContext } from "../interview.context";
+import { InterviewContext } from "../interviewContext";
 
 export const useInterview = () => {
   const context = useContext(InterviewContext);

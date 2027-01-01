@@ -12,6 +12,17 @@ function extractErrorMessage(error, fallback) {
   return error?.response?.data?.message || error?.message || fallback;
 }
 
+/**
+ * Silent fire-and-forget ping to wake up Render cold-start instances.
+ */
+export async function wakeBackend() {
+  try {
+    await api.get("/health", { timeout: 10000 });
+  } catch {
+    // Intentionally silent
+  }
+}
+
 export async function register({ username, email, password }) {
   try {
     const response = await api.post("/api/auth/register", {
@@ -24,6 +35,34 @@ export async function register({ username, email, password }) {
     throw new Error(extractErrorMessage(error, "Registration failed."), {
       cause: error,
     });
+  }
+}
+
+export async function verifyOtp({ email, otp }) {
+  try {
+    const response = await api.post("/api/auth/verify-otp", {
+      email,
+      otp,
+    });
+    return response.data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, "OTP verification failed."), {
+      cause: error,
+    });
+  }
+}
+
+export async function resendOtp({ email }) {
+  try {
+    const response = await api.post("/api/auth/resend-otp", {
+      email,
+    });
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      extractErrorMessage(error, "Failed to resend verification code."),
+      { cause: error },
+    );
   }
 }
 

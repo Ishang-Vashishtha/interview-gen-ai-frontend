@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import "../auth.form.scss";
 import { useNavigate, Link } from "react-router";
 import { useAuth } from "../hooks/useAuth";
+import { wakeBackend } from "../services/auth.api";
 
 const Login = () => {
   const { loading, error, setError, handleLogin } = useAuth();
@@ -9,14 +10,18 @@ const Login = () => {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     setError(null);
+    wakeBackend();
   }, [setError]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitting(true);
     const result = await handleLogin({ email, password });
+    setSubmitting(false);
     if (result.success) {
       navigate("/");
     }
@@ -64,12 +69,15 @@ const Login = () => {
               placeholder="Password"
             />
           </div>
-          <button className="button primary-button" disabled={loading}>
-            Login
+          <button
+            className="button primary-button"
+            disabled={submitting || loading}
+          >
+            {submitting ? "Signing in..." : "Login"}
           </button>
         </form>
         <p>
-          Don't have account ? <Link to={"/register"}>Register</Link>
+          Don&apos;t have account ? <Link to={"/register"}>Register</Link>
         </p>
       </div>
     </main>

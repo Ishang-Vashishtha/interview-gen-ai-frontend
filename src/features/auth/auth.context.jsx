@@ -1,7 +1,6 @@
-import { createContext, useEffect, useState } from "react";
-import { getMe } from "./services/auth.api";
-
-export const AuthContext = createContext();
+import { useEffect, useState } from "react";
+import { AuthContext } from "./authContext";
+import { getMe, wakeBackend } from "./services/auth.api";
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -10,6 +9,8 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     let isMounted = true;
+    wakeBackend();
+
     const initAuth = async () => {
       try {
         const data = await getMe();
