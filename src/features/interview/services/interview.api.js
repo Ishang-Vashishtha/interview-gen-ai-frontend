@@ -19,7 +19,15 @@ async function extractErrorMessage(error, fallback) {
       return fallback;
     }
   }
-  return data?.message || error?.message || fallback;
+  if (data?.message) return data.message;
+  if (
+    error?.message === "Network Error" ||
+    error?.code === "ECONNABORTED" ||
+    /failed to fetch/i.test(error?.message || "")
+  ) {
+    return "Unable to reach the server. Please check your connection and try again.";
+  }
+  return error?.message || fallback;
 }
 
 /**
@@ -165,20 +173,28 @@ export const streamInterviewCoach = async ({
   onDelta,
   onDone,
 }) => {
-  const response = await fetch(
-    `${API_BASE_URL}/api/interview/report/${interviewId}/coach/stream`,
-    {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
+  let response;
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/api/interview/report/${interviewId}/coach/stream`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ message, activeSection, pinnedItem }),
       },
-      body: JSON.stringify({ message, activeSection, pinnedItem }),
-    },
-  );
+    );
+  } catch {
+    throw new Error(
+      "Unable to reach the server. Please check your connection and try again.",
+    );
+  }
 
   if (!response.ok) {
-    let errMessage = "Failed to reach the interview coach.";
+    let errMessage =
+      "Interview Coach could not respond right now. Please try again in a moment.";
     try {
       const errData = await response.json();
       if (errData?.message) errMessage = errData.message;

@@ -3,6 +3,7 @@ import "../style/interview.scss";
 import { useInterview } from "../hooks/useInterview.js";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../../auth/hooks/useAuth.js";
+import { useToast } from "../../../components/toast/useToast.js";
 
 const MAX_USER_ANSWER_CHARS = 2000;
 const MAX_COACH_MESSAGE_CHARS = 1000;
@@ -389,8 +390,6 @@ const QuestionCard = ({
           block: "start",
         });
       });
-    } else if (result?.error) {
-      setLocalError(result.error);
     }
   };
 
@@ -705,7 +704,6 @@ const Interview = () => {
     DEFAULT_COACH_PROMPTS,
   );
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
-  const [coachError, setCoachError] = useState("");
   const [resumeModalOpen, setResumeModalOpen] = useState(false);
   const [resumeViewMode, setResumeViewMode] = useState("preview"); // "preview" | "latex"
   const [tailoredState, setTailoredState] = useState({
@@ -714,10 +712,10 @@ const Interview = () => {
     latex: "",
   });
   const [resumeLoading, setResumeLoading] = useState(false);
-  const [resumeError, setResumeError] = useState("");
   const [copiedLatex, setCopiedLatex] = useState(false);
   const [showRegenerateBox, setShowRegenerateBox] = useState(false);
   const [revisionInstructions, setRevisionInstructions] = useState("");
+  const { showToast } = useToast();
 
   const coachEndRef = useRef(null);
   const streamBufferRef = useRef("");
@@ -850,7 +848,6 @@ const Interview = () => {
 
   const handleOpenCoachWithItem = (itemInfo) => {
     setPinnedCoachItem(itemInfo);
-    setCoachError("");
     setCoachOpen(true);
   };
 
@@ -860,7 +857,7 @@ const Interview = () => {
     ).trim();
 
     if (!text) {
-      setCoachError("Type a question for the coach.");
+      showToast("Please type a question for the coach.", { type: "info" });
       return;
     }
 
@@ -879,7 +876,6 @@ const Interview = () => {
     streamDonePayloadRef.current = null;
     streamFinishedRef.current = false;
 
-    setCoachError("");
     setCoachLoading(true);
     setStreamingReply("");
     setStreamingContextLabel(optimisticContextLabel);
@@ -918,7 +914,6 @@ const Interview = () => {
       setStreamingReply("");
       setStreamingContextLabel("");
       setCoachLoading(false);
-      setCoachError(result.error || "Failed to get coach response.");
     }
   };
 
@@ -930,7 +925,6 @@ const Interview = () => {
     streamFinishedRef.current = false;
     setStreamingReply("");
     setStreamingContextLabel("");
-    setCoachError("");
     await resetCoachHistory(interviewId);
     setCoachSuggestions(DEFAULT_COACH_PROMPTS);
   };
@@ -941,7 +935,6 @@ const Interview = () => {
   ) => {
     if (user?.isDemo) return;
     setResumeModalOpen(true);
-    setResumeError("");
 
     if (!regenerate && tailoredData && tailoredLatex) {
       return;
@@ -965,8 +958,6 @@ const Interview = () => {
         setShowRegenerateBox(false);
         setRevisionInstructions("");
       }
-    } else {
-      setResumeError(result.error || "Failed to load tailored resume.");
     }
   };
 
@@ -977,7 +968,7 @@ const Interview = () => {
       setCopiedLatex(true);
       setTimeout(() => setCopiedLatex(false), 2000);
     } catch {
-      setResumeError("Could not copy to clipboard.");
+      showToast("Could not copy LaTeX code to clipboard.", { type: "error" });
     }
   };
 
@@ -1180,7 +1171,6 @@ const Interview = () => {
         <main
           className={`interview-content ${activeNav === "roadmap" ? "interview-content--roadmap" : ""}`}
         >
-          {error && <div className="interview-error">{error}</div>}
           {activeNav === "technical" && (
             <section>
               <div className="content-header">
@@ -1550,8 +1540,6 @@ const Interview = () => {
             </div>
           )}
 
-          {coachError && <div className="coach-drawer__error">{coachError}</div>}
-
           <form
             className="coach-drawer__form"
             onSubmit={(e) => {
@@ -1608,10 +1596,6 @@ const Interview = () => {
                 &times;
               </button>
             </div>
-
-            {resumeError && (
-              <div className="resume-modal__error">{resumeError}</div>
-            )}
 
             {resumeLoading ? (
               <div className="resume-modal__loading">

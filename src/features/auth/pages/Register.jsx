@@ -7,7 +7,6 @@ import { wakeBackend } from "../services/auth.api";
 const Register = () => {
   const {
     loading,
-    error,
     setError,
     handleRegister,
     handleVerifyOtp,
@@ -95,7 +94,6 @@ const Register = () => {
     <main>
       <div className="form-container">
         <h1>{step === "otp" ? "Verify Email" : "Register"}</h1>
-        {error && <div className="form-error">{error}</div>}
         {infoMessage && <div className="form-info">{infoMessage}</div>}
 
         {step === "form" ? (

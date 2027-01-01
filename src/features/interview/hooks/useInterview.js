@@ -13,10 +13,12 @@ import {
 } from "../services/interview.api";
 import { useCallback, useContext, useRef } from "react";
 import { InterviewContext } from "../interviewContext";
+import { useToast } from "../../../components/toast/useToast";
 
 export const useInterview = () => {
   const context = useContext(InterviewContext);
   const pendingRoadmapOpsRef = useRef(0);
+  const { showToast } = useToast();
 
   if (!context) {
     throw new Error("useInterview must be used within an InterviewProvider");
@@ -49,13 +51,17 @@ export const useInterview = () => {
         setReport(generated);
         return generated;
       } catch (err) {
-        setError(err.message || "Failed to generate interview report.");
+        const message =
+          err.message ||
+          "Could not build your interview plan right now. Please try again shortly.";
+        setError(message);
+        showToast(message, { type: "error" });
         return null;
       } finally {
         setLoading(false);
       }
     },
-    [setError, setLoading, setReport],
+    [setError, setLoading, setReport, showToast],
   );
 
   const getReportById = useCallback(
@@ -70,14 +76,16 @@ export const useInterview = () => {
         setReport(fetched);
         return fetched;
       } catch (err) {
-        setError(err.message || "Failed to fetch interview report.");
+        const message = err.message || "Could not load this interview report.";
+        setError(message);
         setReport(null);
+        showToast(message, { type: "error" });
         return null;
       } finally {
         setLoading(false);
       }
     },
-    [setError, setLoading, setReport],
+    [setError, setLoading, setReport, showToast],
   );
 
   const getReports = useCallback(async () => {
@@ -89,22 +97,26 @@ export const useInterview = () => {
       setReports(list);
       return list;
     } catch (err) {
-      setError(err.message || "Failed to fetch interview reports.");
+      const message = err.message || "Could not load your recent reports.";
+      setError(message);
+      showToast(message, { type: "error" });
       return [];
     } finally {
       setLoading(false);
     }
-  }, [setError, setLoading, setReports]);
+  }, [setError, setLoading, setReports, showToast]);
 
   const loadSampleInput = useCallback(async () => {
     setError(null);
     try {
       return await getSampleInput();
     } catch (err) {
-      setError(err.message || "Failed to load sample data.");
+      const message = err.message || "Could not load sample data.";
+      setError(message);
+      showToast(message, { type: "error" });
       return null;
     }
-  }, [setError]);
+  }, [setError, showToast]);
 
   const deleteReport = useCallback(
     async (interviewId) => {
@@ -116,11 +128,13 @@ export const useInterview = () => {
         setReport((prev) => (prev?._id === interviewId ? null : prev));
         return true;
       } catch (err) {
-        setError(err.message || "Failed to delete interview report.");
+        const message = err.message || "Could not delete this report.";
+        setError(message);
+        showToast(message, { type: "error" });
         return false;
       }
     },
-    [setError, setReport, setReports],
+    [setError, setReport, setReports, showToast],
   );
 
   const submitAnswerEvaluation = useCallback(
@@ -152,12 +166,15 @@ export const useInterview = () => {
         }
         return { success: true, updatedQuestion };
       } catch (err) {
-        const message = err.message || "Failed to evaluate your answer.";
+        const message =
+          err.message ||
+          "Could not evaluate your answer right now. Please try again shortly.";
         setError(message);
+        showToast(message, { type: "error" });
         return { success: false, error: message };
       }
     },
-    [setError, setReport],
+    [setError, setReport, showToast],
   );
 
   const toggleRoadmapTask = useCallback(
@@ -182,7 +199,10 @@ export const useInterview = () => {
 
       setReport((prev) =>
         prev
-          ? { ...prev, preparationPlan: applyTaskState(prev.preparationPlan, completed) }
+          ? {
+              ...prev,
+              preparationPlan: applyTaskState(prev.preparationPlan, completed),
+            }
           : prev,
       );
 
@@ -199,7 +219,9 @@ export const useInterview = () => {
         );
         if (pendingRoadmapOpsRef.current === 0 && response?.preparationPlan) {
           setReport((prev) =>
-            prev ? { ...prev, preparationPlan: response.preparationPlan } : prev,
+            prev
+              ? { ...prev, preparationPlan: response.preparationPlan }
+              : prev,
           );
         }
         return true;
@@ -212,15 +234,20 @@ export const useInterview = () => {
           prev
             ? {
                 ...prev,
-                preparationPlan: applyTaskState(prev.preparationPlan, !completed),
+                preparationPlan: applyTaskState(
+                  prev.preparationPlan,
+                  !completed,
+                ),
               }
             : prev,
         );
-        setError(err.message || "Failed to update roadmap progress.");
+        const message = err.message || "Could not save roadmap progress.";
+        setError(message);
+        showToast(message, { type: "error" });
         return false;
       }
     },
-    [setError, setReport],
+    [setError, setReport, showToast],
   );
 
   const streamCoachMessage = useCallback(
@@ -270,15 +297,18 @@ export const useInterview = () => {
           donePayload,
         };
       } catch (err) {
-        const errMessage = err.message || "Failed to reach the interview coach.";
+        const errMessage =
+          err.message ||
+          "Interview Coach could not respond right now. Please try again in a moment.";
         setReport((prev) =>
           prev ? { ...prev, coachMessages: previousMessages } : prev,
         );
         setError(errMessage);
+        showToast(errMessage, { type: "error" });
         return { success: false, error: errMessage };
       }
     },
-    [setError, setReport],
+    [setError, setReport, showToast],
   );
 
   const syncCoachMessages = useCallback(
@@ -297,11 +327,13 @@ export const useInterview = () => {
         setReport((prev) => (prev ? { ...prev, coachMessages: [] } : prev));
         return true;
       } catch (err) {
-        setError(err.message || "Failed to clear coach history.");
+        const message = err.message || "Could not clear coach conversation.";
+        setError(message);
+        showToast(message, { type: "error" });
         return false;
       }
     },
-    [setError, setReport],
+    [setError, setReport, showToast],
   );
 
   const getTailoredResume = useCallback(
@@ -325,12 +357,15 @@ export const useInterview = () => {
           latexCode: response?.latexCode || "",
         };
       } catch (err) {
-        const errMessage = err.message || "Failed to generate tailored resume.";
+        const errMessage =
+          err.message ||
+          "Could not prepare your tailored resume right now. Please try again shortly.";
         setError(errMessage);
+        showToast(errMessage, { type: "error" });
         return { success: false, error: errMessage };
       }
     },
-    [setError, setReport],
+    [setError, setReport, showToast],
   );
 
   const getResumePdf = useCallback(
@@ -351,13 +386,17 @@ export const useInterview = () => {
         window.URL.revokeObjectURL(url);
         return true;
       } catch (err) {
-        setError(err.message || "Failed to generate resume PDF.");
+        const message =
+          err.message ||
+          "Could not generate your PDF right now. Please try again shortly.";
+        setError(message);
+        showToast(message, { type: "error" });
         return false;
       } finally {
         setDownloading(false);
       }
     },
-    [setDownloading, setError],
+    [setDownloading, setError, showToast],
   );
 
   return {

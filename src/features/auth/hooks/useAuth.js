@@ -1,5 +1,6 @@
 import { useCallback, useContext } from "react";
 import { AuthContext } from "../authContext";
+import { useToast } from "../../../components/toast/useToast";
 import {
   login,
   demoLogin,
@@ -16,6 +17,7 @@ export const useAuth = () => {
   }
 
   const { user, setUser, loading, setLoading, error, setError } = context;
+  const { showToast } = useToast();
 
   const handleLogin = useCallback(
     async ({ email, password }) => {
@@ -25,12 +27,13 @@ export const useAuth = () => {
         setUser(data.user);
         return { success: true, user: data.user };
       } catch (err) {
-        const message = err.message || "Failed to login.";
+        const message = err.message || "Could not sign in right now.";
         setError(message);
+        showToast(message, { type: "error" });
         return { success: false, error: message };
       }
     },
-    [setError, setUser],
+    [setError, setUser, showToast],
   );
 
   const handleDemoLogin = useCallback(async () => {
@@ -40,11 +43,12 @@ export const useAuth = () => {
       setUser(data.user);
       return { success: true, user: data.user };
     } catch (err) {
-      const message = err.message || "Failed to start Demo Mode.";
+      const message = err.message || "Could not start Demo Mode right now.";
       setError(message);
+      showToast(message, { type: "error" });
       return { success: false, error: message };
     }
-  }, [setError, setUser]);
+  }, [setError, setUser, showToast]);
 
   const handleRegister = useCallback(
     async ({ username, email, password }) => {
@@ -63,12 +67,13 @@ export const useAuth = () => {
           user: data?.user || null,
         };
       } catch (err) {
-        const message = err.message || "Failed to register.";
+        const message = err.message || "Could not create your account.";
         setError(message);
+        showToast(message, { type: "error" });
         return { success: false, error: message };
       }
     },
-    [setError, setUser],
+    [setError, setUser, showToast],
   );
 
   const handleVerifyOtp = useCallback(
@@ -79,12 +84,13 @@ export const useAuth = () => {
         setUser(data.user);
         return { success: true, user: data.user };
       } catch (err) {
-        const message = err.message || "Failed to verify OTP.";
+        const message = err.message || "Could not verify the code.";
         setError(message);
+        showToast(message, { type: "error" });
         return { success: false, error: message };
       }
     },
-    [setError, setUser],
+    [setError, setUser, showToast],
   );
 
   const handleResendOtp = useCallback(
@@ -98,12 +104,14 @@ export const useAuth = () => {
           message: data?.message,
         };
       } catch (err) {
-        const message = err.message || "Failed to resend verification code.";
+        const message =
+          err.message || "Could not resend the verification code.";
         setError(message);
+        showToast(message, { type: "error" });
         return { success: false, error: message };
       }
     },
-    [setError],
+    [setError, showToast],
   );
 
   const handleLogout = useCallback(async () => {
@@ -114,14 +122,15 @@ export const useAuth = () => {
       setUser(null);
       return { success: true };
     } catch (err) {
-      const message = err.message || "Failed to logout.";
+      const message = err.message || "Could not log out cleanly.";
       setError(message);
       setUser(null);
+      showToast(message, { type: "error" });
       return { success: false, error: message };
     } finally {
       setLoading(false);
     }
-  }, [setError, setLoading, setUser]);
+  }, [setError, setLoading, setUser, showToast]);
 
   return {
     user,

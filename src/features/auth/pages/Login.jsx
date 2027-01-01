@@ -5,7 +5,7 @@ import { useAuth } from "../hooks/useAuth";
 import { wakeBackend } from "../services/auth.api";
 
 const Login = () => {
-  const { loading, error, setError, handleLogin, handleDemoLogin } = useAuth();
+  const { loading, setError, handleLogin, handleDemoLogin } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -49,7 +49,6 @@ const Login = () => {
     <main>
       <div className="form-container">
         <h1>Login</h1>
-        {error && <div className="form-error">{error}</div>}
         <form onSubmit={handleSubmit}>
           <div className="input-group">
             <label htmlFor="email">Email</label>

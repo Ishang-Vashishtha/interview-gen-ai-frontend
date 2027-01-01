@@ -27,7 +27,6 @@ const formatReportDate = (dateValue) => {
 const Home = () => {
   const {
     loading: interviewLoading,
-    error: interviewError,
     setError: setInterviewError,
     generateReport,
     getReports,
@@ -167,7 +166,7 @@ const Home = () => {
     navigate("/login", { replace: true });
   };
 
-  const activeError = validationError || interviewError;
+  const activeError = validationError;
 
   if (isGenerating) {
     return (

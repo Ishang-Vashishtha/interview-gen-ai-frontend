@@ -9,7 +9,16 @@ const api = axios.create({
 });
 
 function extractErrorMessage(error, fallback) {
-  return error?.response?.data?.message || error?.message || fallback;
+  const serverMessage = error?.response?.data?.message;
+  if (serverMessage) return serverMessage;
+  if (
+    error?.message === "Network Error" ||
+    error?.code === "ECONNABORTED" ||
+    /failed to fetch/i.test(error?.message || "")
+  ) {
+    return "Unable to reach the server. Please check your connection and try again.";
+  }
+  return error?.message || fallback;
 }
 
 /**
