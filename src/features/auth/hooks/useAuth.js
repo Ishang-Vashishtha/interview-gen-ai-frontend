@@ -2,6 +2,7 @@ import { useCallback, useContext } from "react";
 import { AuthContext } from "../authContext";
 import {
   login,
+  demoLogin,
   register,
   verifyOtp,
   resendOtp,
@@ -31,6 +32,19 @@ export const useAuth = () => {
     },
     [setError, setUser],
   );
+
+  const handleDemoLogin = useCallback(async () => {
+    setError(null);
+    try {
+      const data = await demoLogin();
+      setUser(data.user);
+      return { success: true, user: data.user };
+    } catch (err) {
+      const message = err.message || "Failed to start Demo Mode.";
+      setError(message);
+      return { success: false, error: message };
+    }
+  }, [setError, setUser]);
 
   const handleRegister = useCallback(
     async ({ username, email, password }) => {
@@ -115,6 +129,7 @@ export const useAuth = () => {
     error,
     setError,
     handleLogin,
+    handleDemoLogin,
     handleRegister,
     handleVerifyOtp,
     handleResendOtp,

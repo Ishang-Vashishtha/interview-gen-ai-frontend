@@ -5,12 +5,13 @@ import { useAuth } from "../hooks/useAuth";
 import { wakeBackend } from "../services/auth.api";
 
 const Login = () => {
-  const { loading, error, setError, handleLogin } = useAuth();
+  const { loading, error, setError, handleLogin, handleDemoLogin } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
 
   useEffect(() => {
     setError(null);
@@ -22,6 +23,15 @@ const Login = () => {
     setSubmitting(true);
     const result = await handleLogin({ email, password });
     setSubmitting(false);
+    if (result.success) {
+      navigate("/");
+    }
+  };
+
+  const handleDemoClick = async () => {
+    setDemoLoading(true);
+    const result = await handleDemoLogin();
+    setDemoLoading(false);
     if (result.success) {
       navigate("/");
     }
@@ -71,11 +81,30 @@ const Login = () => {
           </div>
           <button
             className="button primary-button"
-            disabled={submitting || loading}
+            disabled={submitting || demoLoading || loading}
           >
             {submitting ? "Signing in..." : "Login"}
           </button>
         </form>
+
+        <div className="auth-divider">
+          <span>OR</span>
+        </div>
+
+        <button
+          type="button"
+          className="demo-login-btn"
+          onClick={handleDemoClick}
+          disabled={submitting || demoLoading || loading}
+        >
+          {demoLoading
+            ? "Starting Demo Session..."
+            : "Try Demo Account (No Signup)"}
+        </button>
+        <p className="demo-hint">
+          Includes a sample report + limited custom runs (no PDF export).
+        </p>
+
         <p>
           Don&apos;t have account ? <Link to={"/register"}>Register</Link>
         </p>

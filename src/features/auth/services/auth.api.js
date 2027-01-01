@@ -80,6 +80,17 @@ export async function login({ email, password }) {
   }
 }
 
+export async function demoLogin() {
+  try {
+    const response = await api.post("/api/auth/demo-login");
+    return response.data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, "Failed to start Demo Mode."), {
+      cause: error,
+    });
+  }
+}
+
 export async function logout() {
   try {
     const response = await api.get("/api/auth/logout");

@@ -94,6 +94,21 @@ export const getAllInterviewReports = async () => {
 };
 
 /**
+ * @description Service to fetch sample JD and profile input for quick demo testing.
+ */
+export const getSampleInput = async () => {
+  try {
+    const response = await api.get("/api/interview/sample-input");
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      await extractErrorMessage(error, "Failed to load sample input."),
+      { cause: error },
+    );
+  }
+};
+
+/**
  * @description Service to evaluate user's practice answer and update the question's tailored model answer.
  */
 export const evaluateAnswer = async ({

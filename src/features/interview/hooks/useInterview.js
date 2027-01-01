@@ -1,5 +1,6 @@
 import {
   getAllInterviewReports,
+  getSampleInput,
   generateInterviewReport,
   getInterviewReportById,
   deleteInterviewReport,
@@ -93,6 +94,16 @@ export const useInterview = () => {
       setLoading(false);
     }
   }, [setError, setLoading, setReports]);
+
+  const loadSampleInput = useCallback(async () => {
+    setError(null);
+    try {
+      return await getSampleInput();
+    } catch (err) {
+      setError(err.message || "Failed to load sample data.");
+      return null;
+    }
+  }, [setError]);
 
   const deleteReport = useCallback(
     async (interviewId) => {
@@ -329,6 +340,7 @@ export const useInterview = () => {
     generateReport,
     getReportById,
     getReports,
+    loadSampleInput,
     deleteReport,
     submitAnswerEvaluation,
     toggleRoadmapTask,

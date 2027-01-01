@@ -31,6 +31,7 @@ const Home = () => {
     setError: setInterviewError,
     generateReport,
     getReports,
+    loadSampleInput,
     reports,
   } = useInterview();
   const { user, loading: authLoading, handleLogout } = useAuth();
@@ -40,6 +41,7 @@ const Home = () => {
   const [selectedResumeFile, setSelectedResumeFile] = useState(null);
   const [validationError, setValidationError] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isSampleLoading, setIsSampleLoading] = useState(false);
   const [generationStep, setGenerationStep] = useState(0);
   const [isRecentOpen, setIsRecentOpen] = useState(false);
   const resumeInputRef = useRef();
@@ -216,6 +218,7 @@ const Home = () => {
           {user?.username ? (
             <span className="page-header__user">
               Signed in as {user.username}
+              {user.isDemo ? <em className="demo-pill">Demo</em> : null}
             </span>
           ) : null}
           <button
@@ -228,6 +231,15 @@ const Home = () => {
           </button>
         </div>
       </header>
+
+      {user?.isDemo && (
+        <div className="demo-banner">
+          <strong>Demo Mode Active:</strong> Explore the pre-seeded sample
+          report or generate up to <strong>2 custom reports/hr</strong> &amp;{" "}
+          <strong>10 AI coach/practice turns/hr</strong>. Tailored PDF export is
+          restricted to verified accounts.
+        </div>
+      )}
 
       {/* Main Card */}
       <div className="interview-card">
@@ -426,9 +438,30 @@ const Home = () => {
 
         {/* Card Footer */}
         <div className="interview-card__footer">
-          <span className="footer-info">
-            AI-Powered Grounded Analysis &bull; 7-Day Plan
-          </span>
+          <div className="footer-left">
+            <span className="footer-info">
+              AI-Powered Grounded Analysis &bull; 7-Day Plan
+            </span>
+            <button
+              type="button"
+              className="sample-btn"
+              disabled={isSampleLoading || interviewLoading}
+              onClick={async () => {
+                setValidationError("");
+                setInterviewError(null);
+                setIsSampleLoading(true);
+                const sample = await loadSampleInput();
+                setIsSampleLoading(false);
+                if (sample) {
+                  setJobDescription(sample.jobDescription || "");
+                  setSelfDescription(sample.selfDescription || "");
+                  handleClearResume();
+                }
+              }}
+            >
+              {isSampleLoading ? "Loading Sample..." : "Load Sample JD & Profile"}
+            </button>
+          </div>
           <button
             type="button"
             onClick={handleGenerateReport}
@@ -493,7 +526,12 @@ const Home = () => {
                     className="report-item"
                     onClick={() => navigate(`/interview/${report._id}`)}
                   >
-                    <h3>{report.title || "Untitled Position"}</h3>
+                    <h3>
+                      {report.title || "Untitled Position"}
+                      {report.isSampleSeed && (
+                        <span className="report-sample-badge">Sample</span>
+                      )}
+                    </h3>
                     <p className="report-meta">
                       Generated on {formatReportDate(report.createdAt)}
                     </p>

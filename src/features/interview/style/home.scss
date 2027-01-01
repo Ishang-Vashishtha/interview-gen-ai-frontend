@@ -64,6 +64,7 @@ $font-stack:
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 0.45rem;
     padding: 0.45rem 0.75rem;
     border-radius: 999px;
     background-color: rgba($accent, 0.12);
@@ -72,6 +73,18 @@ $font-stack:
     font-size: 0.8rem;
     font-weight: 600;
     text-align: right;
+  }
+
+  .demo-pill {
+    font-style: normal;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background-color: rgba(#38bdf8, 0.2);
+    color: #7dd3fc;
+    border: 1px solid rgba(#38bdf8, 0.4);
   }
 
   h1 {
@@ -142,13 +155,61 @@ $font-stack:
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
     padding: 1rem 1.5rem;
     border-top: 1px solid $border-color;
+
+    .footer-left {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+    }
 
     .footer-info {
       font-size: 0.8rem;
       color: $text-muted;
     }
+
+    .sample-btn {
+      padding: 0.4rem 0.75rem;
+      border-radius: 0.45rem;
+      border: 1px solid rgba(#38bdf8, 0.38);
+      background-color: rgba(#38bdf8, 0.1);
+      color: #7dd3fc;
+      font-family: $font-stack;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s;
+
+      &:hover:not(:disabled) {
+        background-color: rgba(#38bdf8, 0.18);
+        border-color: rgba(#38bdf8, 0.65);
+      }
+
+      &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+    }
+  }
+}
+
+.demo-banner {
+  width: 100%;
+  max-width: 900px;
+  padding: 0.75rem 1rem;
+  border-radius: 0.65rem;
+  background-color: rgba(#38bdf8, 0.1);
+  border: 1px solid rgba(#38bdf8, 0.32);
+  color: #bae6fd;
+  font-size: 0.83rem;
+  line-height: 1.45;
+
+  strong {
+    color: #fff;
   }
 }
 
@@ -527,6 +588,21 @@ $font-stack:
         margin: 0;
         font-size: 0.95rem;
         color: $text-primary;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        flex-wrap: wrap;
+      }
+
+      .report-sample-badge {
+        font-size: 0.66rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        padding: 0.08rem 0.4rem;
+        border-radius: 999px;
+        background-color: rgba(#38bdf8, 0.14);
+        color: #7dd3fc;
+        border: 1px solid rgba(#38bdf8, 0.35);
       }
 
       .report-meta {

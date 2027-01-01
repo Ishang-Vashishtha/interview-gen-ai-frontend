@@ -509,6 +509,53 @@ $severity-low: #3fb950;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  &__practice-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  &__mic-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.22rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid rgba(#38bdf8, 0.35);
+    background-color: rgba(#38bdf8, 0.08);
+    color: #7dd3fc;
+    font-family: $font-stack;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+
+    &:hover:not(:disabled) {
+      background-color: rgba(#38bdf8, 0.16);
+      border-color: rgba(#38bdf8, 0.6);
+    }
+
+    &--active {
+      border-color: $accent;
+      background-color: rgba($accent, 0.16);
+      color: #fff;
+      animation: mic-pulse 1.3s ease-in-out infinite;
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+
+  &__interim {
+    margin: 0;
+    font-size: 0.76rem;
+    font-style: italic;
+    color: #7dd3fc;
   }
 
   &__counter {
@@ -1041,6 +1088,16 @@ $severity-low: #3fb950;
 @keyframes interview-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes mic-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba($accent, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba($accent, 0);
   }
 }
 
