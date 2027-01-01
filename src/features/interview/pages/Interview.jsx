@@ -705,6 +705,20 @@ const Interview = () => {
   );
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [coachError, setCoachError] = useState("");
+  const [resumeModalOpen, setResumeModalOpen] = useState(false);
+  const [resumeViewMode, setResumeViewMode] = useState("preview"); // "preview" | "latex"
+  const [tailoredState, setTailoredState] = useState({
+    id: null,
+    data: null,
+    latex: "",
+  });
+  const tailoredData =
+    tailoredState.id === interviewId ? tailoredState.data : null;
+  const tailoredLatex =
+    tailoredState.id === interviewId ? tailoredState.latex : "";
+  const [resumeLoading, setResumeLoading] = useState(false);
+  const [resumeError, setResumeError] = useState("");
+  const [copiedLatex, setCopiedLatex] = useState(false);
 
   const coachEndRef = useRef(null);
   const streamBufferRef = useRef("");
@@ -721,6 +735,7 @@ const Interview = () => {
     streamCoachMessage,
     syncCoachMessages,
     resetCoachHistory,
+    getTailoredResume,
     loading,
     error,
     getResumePdf,
@@ -917,17 +932,55 @@ const Interview = () => {
     setCoachSuggestions(DEFAULT_COACH_PROMPTS);
   };
 
-  if (downloading) {
-    return (
-      <main className="loading-screen">
-        <div className="interview-loader">
-          <div className="interview-loader__spinner" aria-hidden="true" />
-          <h1>Generating your tailored PDF...</h1>
-          <p>Formatting your ATS-friendly resume based on this job target.</p>
-        </div>
-      </main>
-    );
-  }
+  const handleOpenTailoredResume = async (regenerate = false) => {
+    if (user?.isDemo) return;
+    setResumeModalOpen(true);
+    setResumeError("");
+
+    if (!regenerate && tailoredData && tailoredLatex) {
+      return;
+    }
+
+    setResumeLoading(true);
+    const result = await getTailoredResume({ interviewId, regenerate });
+    setResumeLoading(false);
+
+    if (result.success) {
+      setTailoredState({
+        id: interviewId,
+        data: result.tailoredResume,
+        latex: result.latexCode,
+      });
+    } else {
+      setResumeError(result.error || "Failed to load tailored resume.");
+    }
+  };
+
+  const handleCopyLatex = async () => {
+    if (!tailoredLatex) return;
+    try {
+      await navigator.clipboard.writeText(tailoredLatex);
+      setCopiedLatex(true);
+      setTimeout(() => setCopiedLatex(false), 2000);
+    } catch {
+      setResumeError("Could not copy to clipboard.");
+    }
+  };
+
+  const handleDownloadLatexFile = () => {
+    if (!tailoredLatex) return;
+    const blob = new Blob([tailoredLatex], {
+      type: "application/x-tex;charset=utf-8",
+    });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `resume_${interviewId}.tex`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  };
 
   if (loading) {
     return (
@@ -1085,14 +1138,12 @@ const Interview = () => {
           </div>
           <button
             type="button"
-            onClick={() => {
-              getResumePdf(interviewId);
-            }}
+            onClick={() => handleOpenTailoredResume(false)}
             disabled={Boolean(user?.isDemo)}
             title={
               user?.isDemo
-                ? "PDF export requires a free verified account"
-                : "Download tailored ATS resume PDF"
+                ? "Tailored resume & PDF export require a free verified account"
+                : "Preview Jake's LaTeX resume & export PDF"
             }
             className="button primary-button"
           >
@@ -1105,7 +1156,7 @@ const Interview = () => {
             >
               <path d="M10.6144 17.7956 11.492 15.7854C12.2731 13.9966 13.6789 12.5726 15.4325 11.7942L17.8482 10.7219C18.6162 10.381 18.6162 9.26368 17.8482 8.92277L15.5079 7.88394C13.7092 7.08552 12.2782 5.60881 11.5105 3.75894L10.6215 1.61673C10.2916.821765 9.19319.821767 8.8633 1.61673L7.97427 3.75892C7.20657 5.60881 5.77553 7.08552 3.97685 7.88394L1.63658 8.92277C.868537 9.26368.868536 10.381 1.63658 10.7219L4.0523 11.7942C5.80589 12.5726 7.21171 13.9966 7.99275 15.7854L8.8704 17.7956C9.20776 18.5682 10.277 18.5682 10.6144 17.7956ZM19.4014 22.6899 19.6482 22.1242C20.0882 21.1156 20.8807 20.3125 21.8695 19.8732L22.6299 19.5353C23.0412 19.3526 23.0412 18.7549 22.6299 18.5722L21.9121 18.2532C20.8978 17.8026 20.0911 16.9698 19.6586 15.9269L19.4052 15.3156C19.2285 14.8896 18.6395 14.8896 18.4628 15.3156L18.2094 15.9269C17.777 16.9698 16.9703 17.8026 15.956 18.2532L15.2381 18.5722C14.8269 18.7549 14.8269 19.3526 15.2381 19.5353L15.9985 19.8732C16.9874 20.3125 17.7798 21.1156 18.2198 22.1242L18.4667 22.6899C18.6473 23.104 19.2207 23.104 19.4014 22.6899Z"></path>
             </svg>
-            {user?.isDemo ? "PDF (Verified Only)" : "Download Resume"}
+            {user?.isDemo ? "PDF (Verified Only)" : "Tailored Resume"}
           </button>
         </nav>
 
@@ -1511,6 +1562,272 @@ const Interview = () => {
             </button>
           </form>
         </aside>
+      )}
+
+      {/* ── Tailored Resume Modal (Jake's Resume LaTeX + PDF) ── */}
+      {resumeModalOpen && (
+        <div
+          className="resume-modal-backdrop"
+          onClick={() => setResumeModalOpen(false)}
+        >
+          <div
+            className="resume-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Tailored Resume Preview"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="resume-modal__header">
+              <div>
+                <h3>Tailored Resume (Jake&apos;s LaTeX Layout)</h3>
+                <p>
+                  Authentic profile tailored to this JD &mdash; missing sections
+                  omitted automatically.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="resume-modal__close"
+                onClick={() => setResumeModalOpen(false)}
+                aria-label="Close Tailored Resume Modal"
+              >
+                &times;
+              </button>
+            </div>
+
+            {resumeError && (
+              <div className="resume-modal__error">{resumeError}</div>
+            )}
+
+            {resumeLoading ? (
+              <div className="resume-modal__loading">
+                <div className="interview-loader__spinner" aria-hidden="true" />
+                <p>
+                  Structuring your authentic experience &amp; generating Jake&apos;s
+                  LaTeX resume...
+                </p>
+              </div>
+            ) : (
+              tailoredData && (
+                <>
+                  {(tailoredData.atsKeywordsMatched?.length > 0 ||
+                    tailoredData.improvementsMade?.length > 0) && (
+                    <div className="resume-modal__insights">
+                      {tailoredData.atsKeywordsMatched?.length > 0 && (
+                        <div className="resume-modal__keywords">
+                          <span className="resume-modal__label">
+                            ATS Keywords Matched:
+                          </span>
+                          <div className="resume-modal__chips">
+                            {tailoredData.atsKeywordsMatched.map((kw, idx) => (
+                              <span key={idx} className="resume-keyword-chip">
+                                {kw}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {tailoredData.improvementsMade?.length > 0 && (
+                        <ul className="resume-modal__notes">
+                          {tailoredData.improvementsMade.map((note, idx) => (
+                            <li key={idx}>{note}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="resume-modal__tabs">
+                    <button
+                      type="button"
+                      className={`resume-tab-btn ${resumeViewMode === "preview" ? "resume-tab-btn--active" : ""}`}
+                      onClick={() => setResumeViewMode("preview")}
+                    >
+                      Resume Preview
+                    </button>
+                    <button
+                      type="button"
+                      className={`resume-tab-btn ${resumeViewMode === "latex" ? "resume-tab-btn--active" : ""}`}
+                      onClick={() => setResumeViewMode("latex")}
+                    >
+                      LaTeX Source (.tex)
+                    </button>
+                  </div>
+
+                  <div className="resume-modal__body">
+                    {resumeViewMode === "preview" ? (
+                      <div className="jake-sheet">
+                        <header className="jake-sheet__header">
+                          <h1>
+                            {tailoredData.header?.fullName || "Candidate Resume"}
+                          </h1>
+                          <p className="jake-sheet__contacts">
+                            {[
+                              tailoredData.header?.phone,
+                              tailoredData.header?.email,
+                              tailoredData.header?.linkedin,
+                              tailoredData.header?.github,
+                              tailoredData.header?.portfolio,
+                            ]
+                              .filter((v) => v && v.trim())
+                              .join(" | ")}
+                          </p>
+                        </header>
+
+                        {tailoredData.summary && (
+                          <section className="jake-sheet__section">
+                            <h2>Summary</h2>
+                            <p className="jake-sheet__summary">
+                              {tailoredData.summary}
+                            </p>
+                          </section>
+                        )}
+
+                        {tailoredData.education?.length > 0 && (
+                          <section className="jake-sheet__section">
+                            <h2>Education</h2>
+                            {tailoredData.education.map((edu, idx) => (
+                              <div key={idx} className="jake-sheet__entry">
+                                <div className="jake-sheet__row jake-sheet__row--primary">
+                                  <strong>{edu.institution}</strong>
+                                  <span>{edu.location}</span>
+                                </div>
+                                <div className="jake-sheet__row jake-sheet__row--secondary">
+                                  <em>{edu.degree}</em>
+                                  <em>{edu.dates}</em>
+                                </div>
+                              </div>
+                            ))}
+                          </section>
+                        )}
+
+                        {tailoredData.experience?.length > 0 && (
+                          <section className="jake-sheet__section">
+                            <h2>Experience</h2>
+                            {tailoredData.experience.map((exp, idx) => (
+                              <div key={idx} className="jake-sheet__entry">
+                                <div className="jake-sheet__row jake-sheet__row--primary">
+                                  <strong>{exp.title}</strong>
+                                  <span>{exp.dates}</span>
+                                </div>
+                                <div className="jake-sheet__row jake-sheet__row--secondary">
+                                  <em>{exp.company}</em>
+                                  <em>{exp.location}</em>
+                                </div>
+                                {exp.bullets?.length > 0 && (
+                                  <ul>
+                                    {exp.bullets.map((b, bIdx) => (
+                                      <li key={bIdx}>{b}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            ))}
+                          </section>
+                        )}
+
+                        {tailoredData.projects?.length > 0 && (
+                          <section className="jake-sheet__section">
+                            <h2>Projects</h2>
+                            {tailoredData.projects.map((proj, idx) => (
+                              <div key={idx} className="jake-sheet__entry">
+                                <div className="jake-sheet__row jake-sheet__row--primary">
+                                  <span>
+                                    <strong>{proj.name}</strong>
+                                    {proj.techStack ? (
+                                      <>
+                                        {" | "}
+                                        <em>{proj.techStack}</em>
+                                      </>
+                                    ) : null}
+                                  </span>
+                                  <span>{proj.dates}</span>
+                                </div>
+                                {proj.bullets?.length > 0 && (
+                                  <ul>
+                                    {proj.bullets.map((b, bIdx) => (
+                                      <li key={bIdx}>{b}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            ))}
+                          </section>
+                        )}
+
+                        {tailoredData.skillGroups?.length > 0 && (
+                          <section className="jake-sheet__section">
+                            <h2>Technical Skills</h2>
+                            <div className="jake-sheet__skills">
+                              {tailoredData.skillGroups.map((grp, idx) => (
+                                <div key={idx}>
+                                  <strong>{grp.category}:</strong>{" "}
+                                  {(grp.skills || []).join(", ")}
+                                </div>
+                              ))}
+                            </div>
+                          </section>
+                        )}
+
+                        {tailoredData.certifications?.length > 0 && (
+                          <section className="jake-sheet__section">
+                            <h2>Certifications</h2>
+                            <ul>
+                              {tailoredData.certifications.map((cert, idx) => (
+                                <li key={idx}>{cert}</li>
+                              ))}
+                            </ul>
+                          </section>
+                        )}
+                      </div>
+                    ) : (
+                      <pre className="latex-code-box">
+                        <code>{tailoredLatex}</code>
+                      </pre>
+                    )}
+                  </div>
+
+                  <div className="resume-modal__footer">
+                    <div className="resume-modal__footer-left">
+                      <button
+                        type="button"
+                        className="resume-sec-btn"
+                        onClick={handleCopyLatex}
+                        disabled={!tailoredLatex}
+                      >
+                        {copiedLatex ? "Copied .tex!" : "Copy .tex"}
+                      </button>
+                      <button
+                        type="button"
+                        className="resume-sec-btn"
+                        onClick={handleDownloadLatexFile}
+                        disabled={!tailoredLatex}
+                      >
+                        Download .tex
+                      </button>
+                      <button
+                        type="button"
+                        className="resume-sec-btn"
+                        onClick={() => handleOpenTailoredResume(true)}
+                        disabled={resumeLoading || downloading}
+                      >
+                        Regenerate
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="button primary-button"
+                      onClick={() => getResumePdf(interviewId)}
+                      disabled={downloading}
+                    >
+                      {downloading ? "Generating PDF..." : "Download PDF"}
+                    </button>
+                  </div>
+                </>
+              )
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

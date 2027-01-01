@@ -8,6 +8,7 @@ import {
   updateRoadmapProgress,
   streamInterviewCoach,
   clearCoachHistory,
+  fetchTailoredResume,
   generateResumePdf,
 } from "../services/interview.api";
 import { useCallback, useContext, useRef } from "react";
@@ -303,6 +304,34 @@ export const useInterview = () => {
     [setError, setReport],
   );
 
+  const getTailoredResume = useCallback(
+    async ({ interviewId, regenerate = false }) => {
+      if (!interviewId) return { success: false, error: "Invalid report ID." };
+      setError(null);
+      try {
+        const response = await fetchTailoredResume({
+          interviewId,
+          regenerate,
+        });
+        if (response?.tailoredResume) {
+          setReport((prev) =>
+            prev ? { ...prev, tailoredResume: response.tailoredResume } : prev,
+          );
+        }
+        return {
+          success: true,
+          tailoredResume: response?.tailoredResume || null,
+          latexCode: response?.latexCode || "",
+        };
+      } catch (err) {
+        const errMessage = err.message || "Failed to generate tailored resume.";
+        setError(errMessage);
+        return { success: false, error: errMessage };
+      }
+    },
+    [setError, setReport],
+  );
+
   const getResumePdf = useCallback(
     async (interviewReportId) => {
       setDownloading(true);
@@ -347,6 +376,7 @@ export const useInterview = () => {
     streamCoachMessage,
     syncCoachMessages,
     resetCoachHistory,
+    getTailoredResume,
     getResumePdf,
   };
 };

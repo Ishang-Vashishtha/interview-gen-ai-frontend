@@ -261,6 +261,27 @@ export const clearCoachHistory = async (interviewId) => {
 };
 
 /**
+ * @description Service to generate or fetch cached tailored resume JSON + Jake's LaTeX code.
+ */
+export const fetchTailoredResume = async ({
+  interviewId,
+  regenerate = false,
+}) => {
+  try {
+    const response = await api.post(
+      `/api/interview/report/${interviewId}/tailored-resume`,
+      { regenerate },
+    );
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      await extractErrorMessage(error, "Failed to generate tailored resume."),
+      { cause: error },
+    );
+  }
+};
+
+/**
  * @description Service to generate resume pdf based on user self description, resume content and job description.
  */
 export const generateResumePdf = async ({ interviewReportId }) => {
