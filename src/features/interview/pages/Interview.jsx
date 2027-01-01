@@ -1,8 +1,17 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import "../style/interview.scss";
 import { useInterview } from "../hooks/useInterview.js";
 import { useNavigate, useParams } from "react-router";
 import { useAuth } from "../../auth/hooks/useAuth.js";
+
+const MAX_USER_ANSWER_CHARS = 2000;
+const MAX_COACH_MESSAGE_CHARS = 1000;
+
+const DEFAULT_COACH_PROMPTS = [
+  "Give me a crisp 30-second pitch for this role.",
+  "What are my top 3 priorities before this interview?",
+  "What follow-up questions should I ask the interviewer?",
+];
 
 const NAV_ITEMS = [
   {
@@ -79,9 +88,42 @@ const BREAKDOWN_LABELS = [
 ];
 
 // ── Sub-components ────────────────────────────────────────────────────────────
-const QuestionCard = ({ item, index }) => {
+const QuestionCard = ({
+  item,
+  index,
+  questionType,
+  isEvaluating,
+  onEvaluate,
+  onAskCoach,
+}) => {
   const [open, setOpen] = useState(false);
+  const [draftAnswer, setDraftAnswer] = useState(item.userAnswer || "");
+  const [showOriginal, setShowOriginal] = useState(false);
+  const [localError, setLocalError] = useState("");
   const mappedLabel = MAPPED_TYPE_LABELS[item.mappedToType];
+  const score = item.evaluation?.score;
+
+  const displayedModelAnswer =
+    showOriginal && item.originalAnswer ? item.originalAnswer : item.answer;
+
+  const handleEvaluateClick = async () => {
+    const trimmed = draftAnswer.trim();
+    if (!trimmed) {
+      setLocalError("Write your answer before evaluating.");
+      return;
+    }
+    setLocalError("");
+    const result = await onEvaluate({
+      questionType,
+      questionIndex: index,
+      userAnswer: trimmed,
+    });
+    if (result?.success) {
+      setShowOriginal(false);
+    } else if (result?.error) {
+      setLocalError(result.error);
+    }
+  };
 
   return (
     <div className="q-card">
@@ -89,14 +131,23 @@ const QuestionCard = ({ item, index }) => {
         <span className="q-card__index">Q{index + 1}</span>
         <div className="q-card__title-wrap">
           <p className="q-card__question">{item.question}</p>
-          {item.mappedReference && (
-            <span
-              className={`q-card__mapped q-card__mapped--${item.mappedToType || "jd_requirement"}`}
-            >
-              {mappedLabel ? `${mappedLabel}: ` : ""}
-              {item.mappedReference}
-            </span>
-          )}
+          <div className="q-card__badges">
+            {item.mappedReference && (
+              <span
+                className={`q-card__mapped q-card__mapped--${item.mappedToType || "jd_requirement"}`}
+              >
+                {mappedLabel ? `${mappedLabel}: ` : ""}
+                {item.mappedReference}
+              </span>
+            )}
+            {typeof score === "number" && (
+              <span
+                className={`q-card__score-pill ${score >= 8 ? "q-card__score-pill--high" : score >= 5 ? "q-card__score-pill--mid" : "q-card__score-pill--low"}`}
+              >
+                Score: {score}/10
+              </span>
+            )}
+          </div>
         </div>
         <span
           className={`q-card__chevron ${open ? "q-card__chevron--open" : ""}`}
@@ -116,6 +167,7 @@ const QuestionCard = ({ item, index }) => {
           </svg>
         </span>
       </div>
+
       {open && (
         <div className="q-card__body">
           <div className="q-card__section">
@@ -124,11 +176,114 @@ const QuestionCard = ({ item, index }) => {
             </span>
             <p>{item.intention}</p>
           </div>
+
           <div className="q-card__section">
-            <span className="q-card__tag q-card__tag--answer">
-              Model Answer
-            </span>
-            <p>{item.answer}</p>
+            <div className="q-card__answer-head">
+              <span className="q-card__tag q-card__tag--answer">
+                {item.originalAnswer && !showOriginal
+                  ? `Model Answer (Tailored to You${typeof score === "number" ? ` · ${score}/10` : ""})`
+                  : item.originalAnswer
+                    ? "Original Model Answer"
+                    : "Model Answer"}
+              </span>
+              {item.originalAnswer && (
+                <button
+                  type="button"
+                  className="q-card__toggle-btn"
+                  onClick={() => setShowOriginal((prev) => !prev)}
+                >
+                  {showOriginal
+                    ? "View Tailored Answer"
+                    : "View Original Baseline"}
+                </button>
+              )}
+            </div>
+            <p>{displayedModelAnswer}</p>
+          </div>
+
+          {/* Practice My Answer Box */}
+          <div className="q-card__practice">
+            <div className="q-card__practice-head">
+              <span className="q-card__tag q-card__tag--practice">
+                My Answer
+              </span>
+              <span className="q-card__counter">
+                {draftAnswer.length} / {MAX_USER_ANSWER_CHARS}
+              </span>
+            </div>
+            <textarea
+              value={draftAnswer}
+              onChange={(e) => {
+                setDraftAnswer(e.target.value);
+                if (localError) setLocalError("");
+              }}
+              maxLength={MAX_USER_ANSWER_CHARS}
+              className="q-card__textarea"
+              placeholder="Write how you would answer this question in the interview..."
+              rows={4}
+            />
+            {localError && <p className="q-card__error">{localError}</p>}
+            <div className="q-card__practice-actions">
+              <button
+                type="button"
+                className="q-card__eval-btn"
+                onClick={handleEvaluateClick}
+                disabled={isEvaluating}
+              >
+                {isEvaluating
+                  ? "Evaluating..."
+                  : item.evaluation
+                    ? "Re-Evaluate My Answer"
+                    : "Evaluate My Answer"}
+              </button>
+              <button
+                type="button"
+                className="q-card__coach-btn"
+                onClick={() =>
+                  onAskCoach({
+                    type: questionType,
+                    index,
+                    label: `${questionType === "technical" ? "Technical" : "Behavioral"} Q${index + 1}`,
+                    preview: item.question,
+                  })
+                }
+              >
+                Ask Coach
+              </button>
+            </div>
+
+            {item.evaluation && (
+              <div className="q-card__feedback">
+                <div className="q-card__feedback-header">
+                  <span>AI Evaluation Feedback</span>
+                  <strong>{item.evaluation.score} / 10</strong>
+                </div>
+                {item.evaluation.strengths?.length > 0 && (
+                  <div className="q-card__feedback-group">
+                    <p className="q-card__feedback-label q-card__feedback-label--good">
+                      What worked well
+                    </p>
+                    <ul>
+                      {item.evaluation.strengths.map((point, idx) => (
+                        <li key={idx}>{point}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {item.evaluation.missingPoints?.length > 0 && (
+                  <div className="q-card__feedback-group">
+                    <p className="q-card__feedback-label q-card__feedback-label--miss">
+                      What to add / strengthen
+                    </p>
+                    <ul>
+                      {item.evaluation.missingPoints.map((point, idx) => (
+                        <li key={idx}>{point}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -136,40 +291,90 @@ const QuestionCard = ({ item, index }) => {
   );
 };
 
-const RoadMapDay = ({ day }) => (
-  <div className="roadmap-day">
-    <div className="roadmap-day__header">
-      <span className="roadmap-day__badge">Day {day.day}</span>
-      <h3 className="roadmap-day__focus">{day.focus}</h3>
-      {day.timeBudget && (
-        <span className="roadmap-day__time">{day.timeBudget}</span>
+const RoadMapDay = ({ day, dayIndex, onToggleTask, onAskCoach }) => {
+  const completedSet = new Set(day.completedTasks || []);
+
+  return (
+    <div className="roadmap-day">
+      <div className="roadmap-day__header">
+        <span className="roadmap-day__badge">Day {day.day}</span>
+        <h3 className="roadmap-day__focus">{day.focus}</h3>
+        {day.timeBudget && (
+          <span className="roadmap-day__time">{day.timeBudget}</span>
+        )}
+        <button
+          type="button"
+          className="roadmap-day__coach-btn"
+          onClick={() =>
+            onAskCoach({
+              type: "roadmap",
+              index: dayIndex,
+              label: `Day ${day.day}`,
+              preview: day.focus,
+            })
+          }
+        >
+          Ask Coach
+        </button>
+      </div>
+      {day.deliverable && (
+        <p className="roadmap-day__deliverable">
+          <strong>Deliverable:</strong> {day.deliverable}
+        </p>
       )}
+      <ul className="roadmap-day__tasks">
+        {(day.tasks || []).map((task, i) => {
+          const isChecked = completedSet.has(i);
+          return (
+            <li key={i}>
+              <label
+                className={`roadmap-task ${isChecked ? "roadmap-task--done" : ""}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={(e) =>
+                    onToggleTask({
+                      day: day.day,
+                      taskIndex: i,
+                      completed: e.target.checked,
+                    })
+                  }
+                />
+                <span>{task}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
     </div>
-    {day.deliverable && (
-      <p className="roadmap-day__deliverable">
-        <strong>Deliverable:</strong> {day.deliverable}
-      </p>
-    )}
-    <ul className="roadmap-day__tasks">
-      {(day.tasks || []).map((task, i) => (
-        <li key={i}>
-          <span className="roadmap-day__bullet" />
-          {task}
-        </li>
-      ))}
-    </ul>
-  </div>
-);
+  );
+};
 
 // ── Main Component ────────────────────────────────────────────────────────────
 const Interview = () => {
   const [activeNav, setActiveNav] = useState("technical");
   const [selectedGap, setSelectedGap] = useState({ id: null, index: null });
   const [isDeleting, setIsDeleting] = useState(false);
+  const [evaluatingKey, setEvaluatingKey] = useState(null);
+  const [coachOpen, setCoachOpen] = useState(false);
+  const [pinnedCoachItem, setPinnedCoachItem] = useState(null);
+  const [coachInput, setCoachInput] = useState("");
+  const [coachLoading, setCoachLoading] = useState(false);
+  const [coachSuggestions, setCoachSuggestions] = useState(
+    DEFAULT_COACH_PROMPTS,
+  );
+  const [coachError, setCoachError] = useState("");
+  const coachEndRef = useRef(null);
+
   const {
     report,
     getReportById,
     deleteReport,
+    submitAnswerEvaluation,
+    toggleRoadmapTask,
+    sendCoachMessage,
+    resetCoachHistory,
     loading,
     error,
     getResumePdf,
@@ -184,6 +389,12 @@ const Interview = () => {
       getReportById(interviewId);
     }
   }, [getReportById, interviewId]);
+
+  useEffect(() => {
+    if (coachOpen) {
+      coachEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [coachOpen, report?.coachMessages?.length]);
 
   const selectedGapIndex =
     selectedGap.id === interviewId ? selectedGap.index : null;
@@ -201,6 +412,76 @@ const Interview = () => {
     if (deleted) {
       navigate("/", { replace: true });
     }
+  };
+
+  const handleEvaluateAnswer = async ({
+    questionType,
+    questionIndex,
+    userAnswer,
+  }) => {
+    const key = `${questionType}-${questionIndex}`;
+    setEvaluatingKey(key);
+    const result = await submitAnswerEvaluation({
+      interviewId,
+      questionType,
+      questionIndex,
+      userAnswer,
+    });
+    setEvaluatingKey(null);
+    return result;
+  };
+
+  const handleToggleRoadmapTask = ({ day, taskIndex, completed }) => {
+    if (!interviewId) return;
+    toggleRoadmapTask({ interviewId, day, taskIndex, completed });
+  };
+
+  const handleOpenCoachWithItem = (itemInfo) => {
+    setPinnedCoachItem(itemInfo);
+    setCoachError("");
+    setCoachOpen(true);
+  };
+
+  const handleSendCoach = async (promptOverride) => {
+    const text = (
+      typeof promptOverride === "string" ? promptOverride : coachInput
+    ).trim();
+
+    if (!text) {
+      setCoachError("Type a question for the coach.");
+      return;
+    }
+
+    setCoachError("");
+    setCoachLoading(true);
+    if (typeof promptOverride !== "string") {
+      setCoachInput("");
+    }
+
+    const result = await sendCoachMessage({
+      interviewId,
+      message: text,
+      activeSection: activeNav,
+      pinnedItem: pinnedCoachItem
+        ? { type: pinnedCoachItem.type, index: pinnedCoachItem.index }
+        : null,
+    });
+
+    setCoachLoading(false);
+    if (result.success) {
+      if (result.suggestedPrompts?.length > 0) {
+        setCoachSuggestions(result.suggestedPrompts);
+      }
+    } else {
+      setCoachError(result.error || "Failed to get coach response.");
+    }
+  };
+
+  const handleClearCoach = async () => {
+    if (!interviewId) return;
+    setCoachError("");
+    await resetCoachHistory(interviewId);
+    setCoachSuggestions(DEFAULT_COACH_PROMPTS);
   };
 
   if (downloading) {
@@ -261,6 +542,25 @@ const Interview = () => {
   const behavioralQuestions = report.behavioralQuestions || [];
   const preparationPlan = report.preparationPlan || [];
   const skillGaps = report.skillGaps || [];
+  const coachMessages = report.coachMessages || [];
+
+  const totalRoadmapTasks = preparationPlan.reduce(
+    (sum, day) => sum + (day.tasks?.length || 0),
+    0,
+  );
+  const completedRoadmapTasks = preparationPlan.reduce(
+    (sum, day) =>
+      sum +
+      (day.completedTasks || []).filter(
+        (idx) => idx >= 0 && idx < (day.tasks?.length || 0),
+      ).length,
+    0,
+  );
+  const roadmapPct =
+    totalRoadmapTasks > 0
+      ? Math.round((completedRoadmapTasks / totalRoadmapTasks) * 100)
+      : 0;
+
   const breakdownItems = BREAKDOWN_LABELS.map((item) => ({
     ...item,
     data: report.scoreBreakdown?.[item.key],
@@ -293,6 +593,19 @@ const Interview = () => {
                 {item.label}
               </button>
             ))}
+
+            <button
+              type="button"
+              className={`interview-nav__coach-trigger ${coachOpen ? "interview-nav__coach-trigger--active" : ""}`}
+              onClick={() => setCoachOpen((prev) => !prev)}
+            >
+              <span>Interview Coach</span>
+              {coachMessages.length > 0 && (
+                <span className="interview-nav__coach-badge">
+                  {coachMessages.length}
+                </span>
+              )}
+            </button>
 
             <div className="interview-nav__account">
               {user?.username ? (
@@ -353,7 +666,15 @@ const Interview = () => {
               </div>
               <div className="q-list">
                 {technicalQuestions.map((q, i) => (
-                  <QuestionCard key={i} item={q} index={i} />
+                  <QuestionCard
+                    key={`tech-${i}`}
+                    item={q}
+                    index={i}
+                    questionType="technical"
+                    isEvaluating={evaluatingKey === `technical-${i}`}
+                    onEvaluate={handleEvaluateAnswer}
+                    onAskCoach={handleOpenCoachWithItem}
+                  />
                 ))}
               </div>
             </section>
@@ -369,7 +690,15 @@ const Interview = () => {
               </div>
               <div className="q-list">
                 {behavioralQuestions.map((q, i) => (
-                  <QuestionCard key={i} item={q} index={i} />
+                  <QuestionCard
+                    key={`behav-${i}`}
+                    item={q}
+                    index={i}
+                    questionType="behavioral"
+                    isEvaluating={evaluatingKey === `behavioral-${i}`}
+                    onEvaluate={handleEvaluateAnswer}
+                    onAskCoach={handleOpenCoachWithItem}
+                  />
                 ))}
               </div>
             </section>
@@ -383,9 +712,34 @@ const Interview = () => {
                   {preparationPlan.length}-day plan
                 </span>
               </div>
+
+              {totalRoadmapTasks > 0 && (
+                <div className="roadmap-progress">
+                  <div className="roadmap-progress__row">
+                    <span>Study Progress</span>
+                    <span>
+                      {completedRoadmapTasks} / {totalRoadmapTasks} tasks (
+                      {roadmapPct}%)
+                    </span>
+                  </div>
+                  <div className="roadmap-progress__bar">
+                    <div
+                      className="roadmap-progress__fill"
+                      style={{ width: `${roadmapPct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
               <div className="roadmap-list">
-                {preparationPlan.map((day) => (
-                  <RoadMapDay key={day.day} day={day} />
+                {preparationPlan.map((day, idx) => (
+                  <RoadMapDay
+                    key={day.day}
+                    day={day}
+                    dayIndex={idx}
+                    onToggleTask={handleToggleRoadmapTask}
+                    onAskCoach={handleOpenCoachWithItem}
+                  />
                 ))}
               </div>
             </section>
@@ -491,6 +845,147 @@ const Interview = () => {
           </div>
         </aside>
       </div>
+
+      {/* ── Follow-Up Interview Coach Drawer ── */}
+      {coachOpen && (
+        <aside className="coach-drawer" aria-label="Interview Coach">
+          <div className="coach-drawer__header">
+            <div>
+              <h3>Interview Coach</h3>
+              <p className="coach-drawer__sub">
+                Grounded in your resume, JD &amp; report
+              </p>
+            </div>
+            <div className="coach-drawer__header-actions">
+              {coachMessages.length > 0 && (
+                <button
+                  type="button"
+                  className="coach-drawer__clear"
+                  onClick={handleClearCoach}
+                  disabled={coachLoading}
+                >
+                  Clear
+                </button>
+              )}
+              <button
+                type="button"
+                className="coach-drawer__close"
+                onClick={() => setCoachOpen(false)}
+                aria-label="Close Interview Coach"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <div className="coach-drawer__context">
+            {pinnedCoachItem ? (
+              <div className="coach-context-pill coach-context-pill--pinned">
+                <span>
+                  Pinned: <strong>{pinnedCoachItem.label}</strong> &mdash;{" "}
+                  {pinnedCoachItem.preview.slice(0, 55)}
+                  {pinnedCoachItem.preview.length > 55 ? "..." : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPinnedCoachItem(null)}
+                  title="Unpin and use full report context"
+                >
+                  &times;
+                </button>
+              </div>
+            ) : (
+              <div className="coach-context-pill">
+                <span>
+                  Context:{" "}
+                  <strong>
+                    Full Report (
+                    {activeNav === "behavioral"
+                      ? "Behavioral"
+                      : activeNav === "roadmap"
+                        ? "Roadmap"
+                        : "Technical"}{" "}
+                    tab)
+                  </strong>{" "}
+                  &bull; Tip: click <em>Ask Coach</em> on any question or mention{" "}
+                  <code>Q1</code> / <code>Day 2</code>
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="coach-drawer__messages">
+            {coachMessages.length === 0 ? (
+              <div className="coach-drawer__empty">
+                <p>
+                  Ask anything about this interview plan—clarify a concept,
+                  tighten an answer, or prep for follow-up probes.
+                </p>
+              </div>
+            ) : (
+              coachMessages.map((msg, idx) => (
+                <div
+                  key={idx}
+                  className={`coach-msg coach-msg--${msg.role}`}
+                >
+                  {msg.contextLabel && (
+                    <span className="coach-msg__ctx">{msg.contextLabel}</span>
+                  )}
+                  <p>{msg.content}</p>
+                </div>
+              ))
+            )}
+            {coachLoading && (
+              <div className="coach-msg coach-msg--assistant coach-msg--loading">
+                <p>Thinking...</p>
+              </div>
+            )}
+            <div ref={coachEndRef} />
+          </div>
+
+          {coachSuggestions.length > 0 && (
+            <div className="coach-drawer__suggestions">
+              {coachSuggestions.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  className="coach-suggestion-chip"
+                  onClick={() => handleSendCoach(prompt)}
+                  disabled={coachLoading}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {coachError && <div className="coach-drawer__error">{coachError}</div>}
+
+          <form
+            className="coach-drawer__form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSendCoach();
+            }}
+          >
+            <input
+              type="text"
+              value={coachInput}
+              onChange={(e) => setCoachInput(e.target.value)}
+              maxLength={MAX_COACH_MESSAGE_CHARS}
+              placeholder="Ask a follow-up question..."
+              disabled={coachLoading}
+            />
+            <button
+              type="submit"
+              className="button primary-button"
+              disabled={coachLoading || !coachInput.trim()}
+            >
+              Send
+            </button>
+          </form>
+        </aside>
+      )}
     </div>
   );
 };

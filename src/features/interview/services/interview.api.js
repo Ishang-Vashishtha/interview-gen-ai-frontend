@@ -94,6 +94,92 @@ export const getAllInterviewReports = async () => {
 };
 
 /**
+ * @description Service to evaluate user's practice answer and update the question's tailored model answer.
+ */
+export const evaluateAnswer = async ({
+  interviewId,
+  questionType,
+  questionIndex,
+  userAnswer,
+}) => {
+  try {
+    const response = await api.post(
+      `/api/interview/report/${interviewId}/evaluate-answer`,
+      { questionType, questionIndex, userAnswer },
+    );
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      await extractErrorMessage(error, "Failed to evaluate your answer."),
+      { cause: error },
+    );
+  }
+};
+
+/**
+ * @description Service to toggle completion status of a task in the 7-day roadmap.
+ */
+export const updateRoadmapProgress = async ({
+  interviewId,
+  day,
+  taskIndex,
+  completed,
+}) => {
+  try {
+    const response = await api.patch(
+      `/api/interview/report/${interviewId}/roadmap-progress`,
+      { day, taskIndex, completed },
+    );
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      await extractErrorMessage(error, "Failed to update roadmap progress."),
+      { cause: error },
+    );
+  }
+};
+
+/**
+ * @description Service to send a follow-up question to the grounded interview coach.
+ */
+export const askInterviewCoach = async ({
+  interviewId,
+  message,
+  activeSection,
+  pinnedItem,
+}) => {
+  try {
+    const response = await api.post(
+      `/api/interview/report/${interviewId}/coach`,
+      { message, activeSection, pinnedItem },
+    );
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      await extractErrorMessage(error, "Failed to reach the interview coach."),
+      { cause: error },
+    );
+  }
+};
+
+/**
+ * @description Service to clear follow-up coach conversation history.
+ */
+export const clearCoachHistory = async (interviewId) => {
+  try {
+    const response = await api.delete(
+      `/api/interview/report/${interviewId}/coach`,
+    );
+    return response.data;
+  } catch (error) {
+    throw new Error(
+      await extractErrorMessage(error, "Failed to clear coach history."),
+      { cause: error },
+    );
+  }
+};
+
+/**
  * @description Service to generate resume pdf based on user self description, resume content and job description.
  */
 export const generateResumePdf = async ({ interviewReportId }) => {

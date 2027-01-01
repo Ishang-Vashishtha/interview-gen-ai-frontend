@@ -3,6 +3,10 @@ import {
   generateInterviewReport,
   getInterviewReportById,
   deleteInterviewReport,
+  evaluateAnswer,
+  updateRoadmapProgress,
+  askInterviewCoach,
+  clearCoachHistory,
   generateResumePdf,
 } from "../services/interview.api";
 import { useCallback, useContext } from "react";
@@ -106,6 +110,138 @@ export const useInterview = () => {
     [setError, setReport, setReports],
   );
 
+  const submitAnswerEvaluation = useCallback(
+    async ({ interviewId, questionType, questionIndex, userAnswer }) => {
+      setError(null);
+      try {
+        const response = await evaluateAnswer({
+          interviewId,
+          questionType,
+          questionIndex,
+          userAnswer,
+        });
+        const listKey =
+          questionType === "technical"
+            ? "technicalQuestions"
+            : "behavioralQuestions";
+        const updatedQuestion = response?.updatedQuestion;
+
+        if (updatedQuestion) {
+          setReport((prev) => {
+            if (!prev) return prev;
+            const updatedList = [...(prev[listKey] || [])];
+            updatedList[questionIndex] = updatedQuestion;
+            return {
+              ...prev,
+              [listKey]: updatedList,
+            };
+          });
+        }
+        return { success: true, updatedQuestion };
+      } catch (err) {
+        const message = err.message || "Failed to evaluate your answer.";
+        setError(message);
+        return { success: false, error: message };
+      }
+    },
+    [setError, setReport],
+  );
+
+  const toggleRoadmapTask = useCallback(
+    async ({ interviewId, day, taskIndex, completed }) => {
+      setError(null);
+      let previousPlan = null;
+
+      setReport((prev) => {
+        if (!prev) return prev;
+        previousPlan = prev.preparationPlan || [];
+        const nextPlan = previousPlan.map((item) => {
+          if (item.day !== day) return item;
+          const set = new Set(item.completedTasks || []);
+          if (completed) {
+            set.add(taskIndex);
+          } else {
+            set.delete(taskIndex);
+          }
+          return {
+            ...item,
+            completedTasks: Array.from(set).sort((a, b) => a - b),
+          };
+        });
+        return { ...prev, preparationPlan: nextPlan };
+      });
+
+      try {
+        const response = await updateRoadmapProgress({
+          interviewId,
+          day,
+          taskIndex,
+          completed,
+        });
+        if (response?.preparationPlan) {
+          setReport((prev) =>
+            prev ? { ...prev, preparationPlan: response.preparationPlan } : prev,
+          );
+        }
+        return true;
+      } catch (err) {
+        if (previousPlan) {
+          setReport((prev) =>
+            prev ? { ...prev, preparationPlan: previousPlan } : prev,
+          );
+        }
+        setError(err.message || "Failed to update roadmap progress.");
+        return false;
+      }
+    },
+    [setError, setReport],
+  );
+
+  const sendCoachMessage = useCallback(
+    async ({ interviewId, message, activeSection, pinnedItem }) => {
+      setError(null);
+      try {
+        const response = await askInterviewCoach({
+          interviewId,
+          message,
+          activeSection,
+          pinnedItem,
+        });
+        if (response?.coachMessages) {
+          setReport((prev) =>
+            prev ? { ...prev, coachMessages: response.coachMessages } : prev,
+          );
+        }
+        return {
+          success: true,
+          reply: response?.reply,
+          suggestedPrompts: response?.suggestedPrompts || [],
+          contextLabel: response?.contextLabel,
+        };
+      } catch (err) {
+        const errMessage = err.message || "Failed to reach the interview coach.";
+        setError(errMessage);
+        return { success: false, error: errMessage };
+      }
+    },
+    [setError, setReport],
+  );
+
+  const resetCoachHistory = useCallback(
+    async (interviewId) => {
+      setError(null);
+      try {
+        await clearCoachHistory(interviewId);
+        setReport((prev) => (prev ? { ...prev, coachMessages: [] } : prev));
+        return true;
+      } catch (err) {
+        setError(err.message || "Failed to clear coach history.");
+        return false;
+      }
+    },
+    [setError, setReport],
+  );
+
   const getResumePdf = useCallback(
     async (interviewReportId) => {
       setDownloading(true);
@@ -144,6 +280,10 @@ export const useInterview = () => {
     getReportById,
     getReports,
     deleteReport,
+    submitAnswerEvaluation,
+    toggleRoadmapTask,
+    sendCoachMessage,
+    resetCoachHistory,
     getResumePdf,
   };
 };
