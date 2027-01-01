@@ -18,45 +18,47 @@
   padding: 0.85rem 1rem;
   border-radius: 0.7rem;
   background-color: #161b22;
+  opacity: 1;
   border: 1px solid #2a3348;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-  color: #e6edf3;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+  color: #f0f6fc;
   font-size: 0.85rem;
   line-height: 1.45;
   animation: toast-slide-in 0.2s ease-out;
 
   &--error {
-    border-color: rgba(255, 77, 77, 0.45);
-    background: linear-gradient(
-      180deg,
-      rgba(255, 77, 77, 0.14) 0%,
-      #161b22 100%
-    );
+    border-color: #9e2f38;
+    background-color: #1d1419;
+    background-image: linear-gradient(180deg, #2d161d 0%, #161b22 100%);
 
     .toast-item__icon {
-      background-color: rgba(255, 77, 77, 0.2);
-      color: #ff6b6b;
-      border-color: rgba(255, 77, 77, 0.45);
+      background-color: #461b22;
+      color: #ff7b7b;
+      border-color: #b83a44;
     }
   }
 
   &--info {
-    border-color: rgba(56, 189, 248, 0.45);
+    border-color: #256e94;
+    background-color: #141c26;
+    background-image: linear-gradient(180deg, #16283a 0%, #161b22 100%);
 
     .toast-item__icon {
-      background-color: rgba(56, 189, 248, 0.18);
+      background-color: #16364d;
       color: #7dd3fc;
-      border-color: rgba(56, 189, 248, 0.45);
+      border-color: #2e84b0;
     }
   }
 
   &--success {
-    border-color: rgba(63, 185, 80, 0.45);
+    border-color: #2a6f39;
+    background-color: #141e19;
+    background-image: linear-gradient(180deg, #172e21 0%, #161b22 100%);
 
     .toast-item__icon {
-      background-color: rgba(63, 185, 80, 0.18);
+      background-color: #1a4027;
       color: #3fb950;
-      border-color: rgba(63, 185, 80, 0.45);
+      border-color: #2f8543;
     }
   }
 

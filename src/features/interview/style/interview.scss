@@ -1386,6 +1386,14 @@ $severity-low: #3fb950;
         border-color: #38bdf8;
       }
     }
+
+    button:disabled {
+      background-color: #242d40;
+      color: $text-muted;
+      border: 1px solid $border-color;
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
   }
 }
 
