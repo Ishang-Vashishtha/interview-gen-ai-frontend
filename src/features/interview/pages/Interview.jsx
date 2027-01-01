@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import "../style/interview.scss";
 import { useInterview } from "../hooks/useInterview.js";
 import { useNavigate, useParams } from "react-router";
@@ -87,6 +87,23 @@ const BREAKDOWN_LABELS = [
   { key: "domainFit", label: "Domain Fit" },
 ];
 
+const ChevronIcon = ({ open }) => (
+  <svg
+    className={`collapsible-chevron ${open ? "collapsible-chevron--open" : ""}`}
+    xmlns="http://www.w3.org/2000/svg"
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <polyline points="6 9 12 15 18 9" />
+  </svg>
+);
+
 // ── Sub-components ────────────────────────────────────────────────────────────
 const QuestionCard = ({
   item,
@@ -100,6 +117,7 @@ const QuestionCard = ({
   const [draftAnswer, setDraftAnswer] = useState(item.userAnswer || "");
   const [showOriginal, setShowOriginal] = useState(false);
   const [localError, setLocalError] = useState("");
+  const cardRef = useRef(null);
   const mappedLabel = MAPPED_TYPE_LABELS[item.mappedToType];
   const score = item.evaluation?.score;
 
@@ -120,13 +138,19 @@ const QuestionCard = ({
     });
     if (result?.success) {
       setShowOriginal(false);
+      requestAnimationFrame(() => {
+        cardRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
     } else if (result?.error) {
       setLocalError(result.error);
     }
   };
 
   return (
-    <div className="q-card">
+    <div className="q-card" ref={cardRef}>
       <div className="q-card__header" onClick={() => setOpen((o) => !o)}>
         <span className="q-card__index">Q{index + 1}</span>
         <div className="q-card__title-wrap">
@@ -355,17 +379,27 @@ const RoadMapDay = ({ day, dayIndex, onToggleTask, onAskCoach }) => {
 const Interview = () => {
   const [activeNav, setActiveNav] = useState("technical");
   const [selectedGap, setSelectedGap] = useState({ id: null, index: null });
+  const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
+  const [isSkillGapsOpen, setIsSkillGapsOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [evaluatingKey, setEvaluatingKey] = useState(null);
   const [coachOpen, setCoachOpen] = useState(false);
   const [pinnedCoachItem, setPinnedCoachItem] = useState(null);
   const [coachInput, setCoachInput] = useState("");
   const [coachLoading, setCoachLoading] = useState(false);
+  const [streamingReply, setStreamingReply] = useState("");
+  const [streamingContextLabel, setStreamingContextLabel] = useState("");
   const [coachSuggestions, setCoachSuggestions] = useState(
     DEFAULT_COACH_PROMPTS,
   );
+  const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [coachError, setCoachError] = useState("");
+
   const coachEndRef = useRef(null);
+  const streamBufferRef = useRef("");
+  const streamTimerRef = useRef(null);
+  const streamDonePayloadRef = useRef(null);
+  const streamFinishedRef = useRef(false);
 
   const {
     report,
@@ -373,7 +407,8 @@ const Interview = () => {
     deleteReport,
     submitAnswerEvaluation,
     toggleRoadmapTask,
-    sendCoachMessage,
+    streamCoachMessage,
+    syncCoachMessages,
     resetCoachHistory,
     loading,
     error,
@@ -384,6 +419,13 @@ const Interview = () => {
   const { interviewId } = useParams();
   const navigate = useNavigate();
 
+  const stopTypewriterTimer = useCallback(() => {
+    if (streamTimerRef.current) {
+      clearInterval(streamTimerRef.current);
+      streamTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     if (interviewId) {
       getReportById(interviewId);
@@ -391,13 +433,54 @@ const Interview = () => {
   }, [getReportById, interviewId]);
 
   useEffect(() => {
+    return () => stopTypewriterTimer();
+  }, [stopTypewriterTimer]);
+
+  useEffect(() => {
     if (coachOpen) {
       coachEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [coachOpen, report?.coachMessages?.length]);
+  }, [coachOpen, report?.coachMessages?.length, streamingReply]);
 
   const selectedGapIndex =
     selectedGap.id === interviewId ? selectedGap.index : null;
+
+  const finalizeStreamIfReady = useCallback(() => {
+    if (!streamFinishedRef.current || streamBufferRef.current.length > 0) {
+      return;
+    }
+
+    stopTypewriterTimer();
+    const donePayload = streamDonePayloadRef.current;
+    streamDonePayloadRef.current = null;
+    streamFinishedRef.current = false;
+
+    setStreamingReply("");
+    setStreamingContextLabel("");
+    setCoachLoading(false);
+
+    if (donePayload?.coachMessages) {
+      syncCoachMessages(donePayload.coachMessages);
+    }
+    if (donePayload?.suggestedPrompts?.length > 0) {
+      setCoachSuggestions(donePayload.suggestedPrompts);
+    }
+  }, [stopTypewriterTimer, syncCoachMessages]);
+
+  const ensureTypewriterRunning = useCallback(() => {
+    if (streamTimerRef.current) return;
+
+    streamTimerRef.current = setInterval(() => {
+      if (streamBufferRef.current.length > 0) {
+        const match = streamBufferRef.current.match(/^\S+\s*/);
+        const step = match ? match[0] : streamBufferRef.current.slice(0, 4);
+        streamBufferRef.current = streamBufferRef.current.slice(step.length);
+        setStreamingReply((prev) => prev + step);
+      } else {
+        finalizeStreamIfReady();
+      }
+    }, 22);
+  }, [finalizeStreamIfReady]);
 
   const handleLogoutClick = async () => {
     await handleLogout();
@@ -452,33 +535,72 @@ const Interview = () => {
       return;
     }
 
+    const activeSectionLabel =
+      activeNav === "behavioral"
+        ? "Behavioral tab"
+        : activeNav === "roadmap"
+          ? "Roadmap tab"
+          : "Technical tab";
+    const optimisticContextLabel = pinnedCoachItem
+      ? pinnedCoachItem.label
+      : `Full Report (${activeSectionLabel})`;
+
+    stopTypewriterTimer();
+    streamBufferRef.current = "";
+    streamDonePayloadRef.current = null;
+    streamFinishedRef.current = false;
+
     setCoachError("");
     setCoachLoading(true);
+    setStreamingReply("");
+    setStreamingContextLabel(optimisticContextLabel);
+    setIsSuggestionsOpen(false);
     if (typeof promptOverride !== "string") {
       setCoachInput("");
     }
 
-    const result = await sendCoachMessage({
+    const result = await streamCoachMessage({
       interviewId,
       message: text,
       activeSection: activeNav,
       pinnedItem: pinnedCoachItem
         ? { type: pinnedCoachItem.type, index: pinnedCoachItem.index }
         : null,
+      optimisticContextLabel,
+      onDelta: (chunk) => {
+        streamBufferRef.current += chunk;
+        ensureTypewriterRunning();
+      },
     });
 
-    setCoachLoading(false);
     if (result.success) {
-      if (result.suggestedPrompts?.length > 0) {
-        setCoachSuggestions(result.suggestedPrompts);
+      streamDonePayloadRef.current = result.donePayload;
+      streamFinishedRef.current = true;
+      if (streamBufferRef.current.length === 0) {
+        finalizeStreamIfReady();
+      } else {
+        ensureTypewriterRunning();
       }
     } else {
+      stopTypewriterTimer();
+      streamBufferRef.current = "";
+      streamDonePayloadRef.current = null;
+      streamFinishedRef.current = false;
+      setStreamingReply("");
+      setStreamingContextLabel("");
+      setCoachLoading(false);
       setCoachError(result.error || "Failed to get coach response.");
     }
   };
 
   const handleClearCoach = async () => {
     if (!interviewId) return;
+    stopTypewriterTimer();
+    streamBufferRef.current = "";
+    streamDonePayloadRef.current = null;
+    streamFinishedRef.current = false;
+    setStreamingReply("");
+    setStreamingContextLabel("");
     setCoachError("");
     await resetCoachHistory(interviewId);
     setCoachSuggestions(DEFAULT_COACH_PROMPTS);
@@ -568,6 +690,15 @@ const Interview = () => {
 
   const activeGap =
     selectedGapIndex !== null ? skillGaps[selectedGapIndex] : null;
+
+  const displayedSuggestions =
+    coachMessages.length === 0 && pinnedCoachItem
+      ? [
+          `Explain ${pinnedCoachItem.label} in simpler terms.`,
+          `What follow-up might an interviewer ask on ${pinnedCoachItem.label}?`,
+          `How can I tailor ${pinnedCoachItem.label} to my resume?`,
+        ]
+      : coachSuggestions;
 
   return (
     <div className="interview-page">
@@ -764,28 +895,43 @@ const Interview = () => {
             <>
               <div className="sidebar-divider" />
               <div className="score-breakdown">
-                <p className="score-breakdown__label">Grounded Breakdown</p>
-                <div className="score-breakdown__list">
-                  {breakdownItems.map(({ key, label, data }) => (
-                    <div key={key} className="score-breakdown__item">
-                      <div className="score-breakdown__row">
-                        <span>{label}</span>
-                        <span>{data.score}%</span>
+                <button
+                  type="button"
+                  className="sidebar-toggle"
+                  onClick={() => setIsBreakdownOpen((prev) => !prev)}
+                  aria-expanded={isBreakdownOpen}
+                >
+                  <span className="sidebar-toggle__title">
+                    Grounded Breakdown
+                    <span className="sidebar-toggle__count">
+                      {breakdownItems.length}
+                    </span>
+                  </span>
+                  <ChevronIcon open={isBreakdownOpen} />
+                </button>
+                {isBreakdownOpen && (
+                  <div className="score-breakdown__list">
+                    {breakdownItems.map(({ key, label, data }) => (
+                      <div key={key} className="score-breakdown__item">
+                        <div className="score-breakdown__row">
+                          <span>{label}</span>
+                          <span>{data.score}%</span>
+                        </div>
+                        <div className="score-breakdown__bar">
+                          <div
+                            className="score-breakdown__fill"
+                            style={{
+                              width: `${Math.min(100, Math.max(0, data.score))}%`,
+                            }}
+                          />
+                        </div>
+                        <p className="score-breakdown__evidence">
+                          {data.evidence}
+                        </p>
                       </div>
-                      <div className="score-breakdown__bar">
-                        <div
-                          className="score-breakdown__fill"
-                          style={{
-                            width: `${Math.min(100, Math.max(0, data.score))}%`,
-                          }}
-                        />
-                      </div>
-                      <p className="score-breakdown__evidence">
-                        {data.evidence}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -794,54 +940,76 @@ const Interview = () => {
 
           {/* Skill Gaps */}
           <div className="skill-gaps">
-            <p className="skill-gaps__label">
-              Skill Gaps{" "}
-              {skillGaps.some((g) => g.jdQuote || g.howToBridge) && (
-                <span className="skill-gaps__hint">(click for evidence)</span>
-              )}
-            </p>
-            <div className="skill-gaps__list">
-              {skillGaps.map((gap, i) => (
-                <button
-                  type="button"
-                  key={i}
-                  onClick={() =>
-                    setSelectedGap((prev) => ({
-                      id: interviewId,
-                      index:
-                        prev.id === interviewId && prev.index === i ? null : i,
-                    }))
-                  }
-                  className={`skill-tag skill-tag--${gap.severity} ${selectedGapIndex === i ? "skill-tag--selected" : ""}`}
-                >
-                  {gap.skill}
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              className="sidebar-toggle"
+              onClick={() => setIsSkillGapsOpen((prev) => !prev)}
+              aria-expanded={isSkillGapsOpen}
+            >
+              <span className="sidebar-toggle__title">
+                Skill Gaps
+                <span className="sidebar-toggle__count">
+                  {skillGaps.length}
+                </span>
+              </span>
+              <ChevronIcon open={isSkillGapsOpen} />
+            </button>
 
-            {activeGap &&
-              (activeGap.jdQuote ||
-                activeGap.resumeEvidence ||
-                activeGap.howToBridge) && (
-                <div className="skill-gap-detail">
-                  <p className="skill-gap-detail__title">{activeGap.skill}</p>
-                  {activeGap.jdQuote && (
-                    <p>
-                      <strong>JD:</strong> {activeGap.jdQuote}
-                    </p>
-                  )}
-                  {activeGap.resumeEvidence && (
-                    <p>
-                      <strong>Profile:</strong> {activeGap.resumeEvidence}
-                    </p>
-                  )}
-                  {activeGap.howToBridge && (
-                    <p>
-                      <strong>Bridge:</strong> {activeGap.howToBridge}
-                    </p>
-                  )}
+            {isSkillGapsOpen && (
+              <>
+                {skillGaps.some((g) => g.jdQuote || g.howToBridge) && (
+                  <span className="skill-gaps__hint">
+                    Click any skill for JD / Profile / Bridge details
+                  </span>
+                )}
+                <div className="skill-gaps__list">
+                  {skillGaps.map((gap, i) => (
+                    <button
+                      type="button"
+                      key={i}
+                      onClick={() =>
+                        setSelectedGap((prev) => ({
+                          id: interviewId,
+                          index:
+                            prev.id === interviewId && prev.index === i
+                              ? null
+                              : i,
+                        }))
+                      }
+                      className={`skill-tag skill-tag--${gap.severity} ${selectedGapIndex === i ? "skill-tag--selected" : ""}`}
+                    >
+                      {gap.skill}
+                    </button>
+                  ))}
                 </div>
-              )}
+
+                {activeGap &&
+                  (activeGap.jdQuote ||
+                    activeGap.resumeEvidence ||
+                    activeGap.howToBridge) && (
+                    <div className="skill-gap-detail">
+                      <p className="skill-gap-detail__title">
+                        {activeGap.skill}
+                      </p>
+                      {activeGap.jdQuote && (
+                        <p>
+                          <strong>JD:</strong> {activeGap.jdQuote}
+                        </p>
+                      )}
+                      {activeGap.resumeEvidence && (
+                        <p>
+                          <strong>Profile:</strong> {activeGap.resumeEvidence}
+                        </p>
+                      )}
+                      {activeGap.howToBridge && (
+                        <p>
+                          <strong>Bridge:</strong> {activeGap.howToBridge}
+                        </p>
+                      )}
+                    </div>
+                  )}
+              </>
+            )}
           </div>
         </aside>
       </div>
@@ -915,7 +1083,7 @@ const Interview = () => {
           </div>
 
           <div className="coach-drawer__messages">
-            {coachMessages.length === 0 ? (
+            {coachMessages.length === 0 && !coachLoading && !streamingReply ? (
               <div className="coach-drawer__empty">
                 <p>
                   Ask anything about this interview plan—clarify a concept,
@@ -923,39 +1091,69 @@ const Interview = () => {
                 </p>
               </div>
             ) : (
-              coachMessages.map((msg, idx) => (
-                <div
-                  key={idx}
-                  className={`coach-msg coach-msg--${msg.role}`}
-                >
-                  {msg.contextLabel && (
-                    <span className="coach-msg__ctx">{msg.contextLabel}</span>
-                  )}
-                  <p>{msg.content}</p>
-                </div>
-              ))
-            )}
-            {coachLoading && (
-              <div className="coach-msg coach-msg--assistant coach-msg--loading">
-                <p>Thinking...</p>
-              </div>
+              <>
+                {coachMessages.map((msg, idx) => (
+                  <div
+                    key={idx}
+                    className={`coach-msg coach-msg--${msg.role}`}
+                  >
+                    {msg.contextLabel && (
+                      <span className="coach-msg__ctx">{msg.contextLabel}</span>
+                    )}
+                    <p>{msg.content}</p>
+                  </div>
+                ))}
+
+                {(coachLoading || streamingReply) && (
+                  <div
+                    className={`coach-msg coach-msg--assistant ${!streamingReply ? "coach-msg--loading" : ""}`}
+                  >
+                    {streamingContextLabel && (
+                      <span className="coach-msg__ctx">
+                        {streamingContextLabel}
+                      </span>
+                    )}
+                    <p>
+                      {streamingReply || "Thinking..."}
+                      {streamingReply && (
+                        <span className="coach-typing-cursor" aria-hidden="true" />
+                      )}
+                    </p>
+                  </div>
+                )}
+              </>
             )}
             <div ref={coachEndRef} />
           </div>
 
-          {coachSuggestions.length > 0 && (
-            <div className="coach-drawer__suggestions">
-              {coachSuggestions.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  className="coach-suggestion-chip"
-                  onClick={() => handleSendCoach(prompt)}
-                  disabled={coachLoading}
-                >
-                  {prompt}
-                </button>
-              ))}
+          {displayedSuggestions.length > 0 && (
+            <div className="coach-suggestions-box">
+              <button
+                type="button"
+                className="coach-suggestions-toggle"
+                onClick={() => setIsSuggestionsOpen((prev) => !prev)}
+                aria-expanded={isSuggestionsOpen}
+              >
+                <span>
+                  Suggested questions ({displayedSuggestions.length})
+                </span>
+                <ChevronIcon open={isSuggestionsOpen} />
+              </button>
+              {isSuggestionsOpen && (
+                <div className="coach-drawer__suggestions">
+                  {displayedSuggestions.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      className="coach-suggestion-chip"
+                      onClick={() => handleSendCoach(prompt)}
+                      disabled={coachLoading}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

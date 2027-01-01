@@ -6,14 +6,16 @@ import {
   evaluateAnswer,
   updateRoadmapProgress,
   askInterviewCoach,
+  streamInterviewCoach,
   clearCoachHistory,
   generateResumePdf,
 } from "../services/interview.api";
-import { useCallback, useContext } from "react";
+import { useCallback, useContext, useRef } from "react";
 import { InterviewContext } from "../interview.context";
 
 export const useInterview = () => {
   const context = useContext(InterviewContext);
+  const pendingRoadmapOpsRef = useRef(0);
 
   if (!context) {
     throw new Error("useInterview must be used within an InterviewProvider");
@@ -150,15 +152,13 @@ export const useInterview = () => {
   const toggleRoadmapTask = useCallback(
     async ({ interviewId, day, taskIndex, completed }) => {
       setError(null);
-      let previousPlan = null;
+      pendingRoadmapOpsRef.current += 1;
 
-      setReport((prev) => {
-        if (!prev) return prev;
-        previousPlan = prev.preparationPlan || [];
-        const nextPlan = previousPlan.map((item) => {
+      const applyTaskState = (plan, isCompleted) =>
+        (plan || []).map((item) => {
           if (item.day !== day) return item;
           const set = new Set(item.completedTasks || []);
-          if (completed) {
+          if (isCompleted) {
             set.add(taskIndex);
           } else {
             set.delete(taskIndex);
@@ -168,8 +168,12 @@ export const useInterview = () => {
             completedTasks: Array.from(set).sort((a, b) => a - b),
           };
         });
-        return { ...prev, preparationPlan: nextPlan };
-      });
+
+      setReport((prev) =>
+        prev
+          ? { ...prev, preparationPlan: applyTaskState(prev.preparationPlan, completed) }
+          : prev,
+      );
 
       try {
         const response = await updateRoadmapProgress({
@@ -178,18 +182,29 @@ export const useInterview = () => {
           taskIndex,
           completed,
         });
-        if (response?.preparationPlan) {
+        pendingRoadmapOpsRef.current = Math.max(
+          0,
+          pendingRoadmapOpsRef.current - 1,
+        );
+        if (pendingRoadmapOpsRef.current === 0 && response?.preparationPlan) {
           setReport((prev) =>
             prev ? { ...prev, preparationPlan: response.preparationPlan } : prev,
           );
         }
         return true;
       } catch (err) {
-        if (previousPlan) {
-          setReport((prev) =>
-            prev ? { ...prev, preparationPlan: previousPlan } : prev,
-          );
-        }
+        pendingRoadmapOpsRef.current = Math.max(
+          0,
+          pendingRoadmapOpsRef.current - 1,
+        );
+        setReport((prev) =>
+          prev
+            ? {
+                ...prev,
+                preparationPlan: applyTaskState(prev.preparationPlan, !completed),
+              }
+            : prev,
+        );
         setError(err.message || "Failed to update roadmap progress.");
         return false;
       }
@@ -225,6 +240,72 @@ export const useInterview = () => {
       }
     },
     [setError, setReport],
+  );
+
+  const streamCoachMessage = useCallback(
+    async ({
+      interviewId,
+      message,
+      activeSection,
+      pinnedItem,
+      optimisticContextLabel,
+      onDelta,
+    }) => {
+      setError(null);
+      let previousMessages = [];
+
+      setReport((prev) => {
+        if (!prev) return prev;
+        previousMessages = prev.coachMessages || [];
+        return {
+          ...prev,
+          coachMessages: [
+            ...previousMessages,
+            {
+              role: "user",
+              content: message,
+              contextLabel: optimisticContextLabel,
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        };
+      });
+
+      let donePayload = null;
+      try {
+        await streamInterviewCoach({
+          interviewId,
+          message,
+          activeSection,
+          pinnedItem,
+          onDelta,
+          onDone: (payload) => {
+            donePayload = payload;
+          },
+        });
+
+        return {
+          success: true,
+          donePayload,
+        };
+      } catch (err) {
+        const errMessage = err.message || "Failed to reach the interview coach.";
+        setReport((prev) =>
+          prev ? { ...prev, coachMessages: previousMessages } : prev,
+        );
+        setError(errMessage);
+        return { success: false, error: errMessage };
+      }
+    },
+    [setError, setReport],
+  );
+
+  const syncCoachMessages = useCallback(
+    (coachMessages) => {
+      if (!coachMessages) return;
+      setReport((prev) => (prev ? { ...prev, coachMessages } : prev));
+    },
+    [setReport],
   );
 
   const resetCoachHistory = useCallback(
@@ -283,6 +364,8 @@ export const useInterview = () => {
     submitAnswerEvaluation,
     toggleRoadmapTask,
     sendCoachMessage,
+    streamCoachMessage,
+    syncCoachMessages,
     resetCoachHistory,
     getResumePdf,
   };

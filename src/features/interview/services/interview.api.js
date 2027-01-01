@@ -163,6 +163,95 @@ export const askInterviewCoach = async ({
 };
 
 /**
+ * @description Service to stream a follow-up answer from the interview coach over SSE.
+ */
+export const streamInterviewCoach = async ({
+  interviewId,
+  message,
+  activeSection,
+  pinnedItem,
+  onDelta,
+  onDone,
+}) => {
+  const response = await fetch(
+    `${API_BASE_URL}/api/interview/report/${interviewId}/coach/stream`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ message, activeSection, pinnedItem }),
+    },
+  );
+
+  if (!response.ok) {
+    let errMessage = "Failed to reach the interview coach.";
+    try {
+      const errData = await response.json();
+      if (errData?.message) errMessage = errData.message;
+    } catch {
+      // keep fallback
+    }
+    throw new Error(errMessage);
+  }
+
+  if (!response.body) {
+    throw new Error("Streaming is not supported by this browser.");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  const processFrame = (frameText) => {
+    const lines = frameText.split("\n");
+    let eventName = "message";
+    const dataLines = [];
+
+    for (const line of lines) {
+      if (line.startsWith("event:")) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+
+    if (dataLines.length === 0) return;
+    const payload = JSON.parse(dataLines.join("\n"));
+
+    if (eventName === "delta" && payload?.text && onDelta) {
+      onDelta(payload.text);
+    } else if (eventName === "done" && onDone) {
+      onDone(payload);
+    } else if (eventName === "error") {
+      throw new Error(payload?.message || "Coach streaming failed.");
+    }
+  };
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    let boundary = buffer.indexOf("\n\n");
+    while (boundary !== -1) {
+      const frame = buffer.slice(0, boundary).trim();
+      buffer = buffer.slice(boundary + 2);
+      if (frame) {
+        processFrame(frame);
+      }
+      boundary = buffer.indexOf("\n\n");
+    }
+  }
+
+  const trailing = buffer.trim();
+  if (trailing) {
+    processFrame(trailing);
+  }
+};
+
+/**
  * @description Service to clear follow-up coach conversation history.
  */
 export const clearCoachHistory = async (interviewId) => {

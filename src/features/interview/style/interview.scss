@@ -292,6 +292,7 @@ $severity-low: #3fb950;
   border: 1px solid $border-color;
   border-radius: 0.6rem;
   overflow: hidden;
+  scroll-margin-top: 1rem;
   transition: border-color 0.2s;
 
   &:hover {
@@ -998,19 +999,56 @@ $severity-low: #3fb950;
   }
 }
 
-.score-breakdown {
+.sidebar-toggle {
   display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  color: $text-muted;
+  font-family: $font-stack;
+  cursor: pointer;
 
-  &__label {
+  &:hover {
+    color: $text-primary;
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
     font-size: 0.75rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: $text-muted;
-    margin: 0;
   }
+
+  &__count {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: $accent;
+    background-color: rgba($accent, 0.12);
+    border: 1px solid rgba($accent, 0.25);
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+  }
+}
+
+.collapsible-chevron {
+  transition: transform 0.2s ease, color 0.2s ease;
+
+  &--open {
+    transform: rotate(180deg);
+    color: $accent;
+  }
+}
+
+.score-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
 
   &__list {
     display: flex;
@@ -1054,10 +1092,8 @@ $severity-low: #3fb950;
 }
 
 .skill-gaps__hint {
-  font-size: 0.65rem;
-  text-transform: none;
-  letter-spacing: normal;
-  font-weight: 400;
+  font-size: 0.72rem;
+  color: $text-muted;
 }
 
 .skill-gap-detail {
@@ -1214,8 +1250,7 @@ $severity-low: #3fb950;
   }
 
   &__suggestions {
-    padding: 0.55rem 0.9rem;
-    border-top: 1px solid $border-color;
+    padding: 0 0.9rem 0.6rem;
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
@@ -1342,5 +1377,45 @@ $severity-low: #3fb950;
   &:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+  }
+}
+
+.coach-suggestions-box {
+  border-top: 1px solid $border-color;
+  background-color: rgba($bg-panel, 0.55);
+}
+
+.coach-suggestions-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.5rem 0.9rem;
+  background: none;
+  border: none;
+  color: $text-muted;
+  font-family: $font-stack;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    color: $text-primary;
+  }
+}
+
+.coach-typing-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 0.9em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background-color: #38bdf8;
+  animation: coach-blink 0.8s steps(2, start) infinite;
+}
+
+@keyframes coach-blink {
+  to {
+    visibility: hidden;
   }
 }
