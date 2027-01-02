@@ -1,12 +1,8 @@
-import axios from "axios";
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "https://interview-gen-ai-backend.onrender.com";
-
-const api = axios.create({
-  baseURL: API_BASE_URL,
-  withCredentials: true,
-});
+import {
+  API_BASE_URL,
+  apiClient as api,
+  refreshSession,
+} from "../../../lib/apiClient";
 
 async function extractErrorMessage(error, fallback) {
   const data = error?.response?.data;
@@ -173,23 +169,36 @@ export const streamInterviewCoach = async ({
   onDelta,
   onDone,
 }) => {
-  let response;
-  try {
-    response = await fetch(
-      `${API_BASE_URL}/api/interview/report/${interviewId}/coach/stream`,
-      {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
+  const doFetch = async () => {
+    try {
+      return await fetch(
+        `${API_BASE_URL}/api/interview/report/${interviewId}/coach/stream`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ message, activeSection, pinnedItem }),
         },
-        body: JSON.stringify({ message, activeSection, pinnedItem }),
-      },
-    );
-  } catch {
-    throw new Error(
-      "Unable to reach server. Check your connection.",
-    );
+      );
+    } catch {
+      throw new Error("Unable to reach server. Check your connection.");
+    }
+  };
+
+  let response = await doFetch();
+  if (response.status === 401) {
+    try {
+      await refreshSession();
+    } catch (refreshErr) {
+      throw new Error(
+        refreshErr?.response?.data?.message ||
+          "Session expired. Please sign in again.",
+        { cause: refreshErr },
+      );
+    }
+    response = await doFetch();
   }
 
   if (!response.ok) {

@@ -1,12 +1,4 @@
-import axios from "axios";
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "https://interview-gen-ai-backend.onrender.com";
-
-const api = axios.create({
-  baseURL: API_BASE_URL,
-  withCredentials: true,
-});
+import { apiClient as api } from "../../../lib/apiClient";
 
 function extractErrorMessage(error, fallback) {
   const serverMessage = error?.response?.data?.message;
