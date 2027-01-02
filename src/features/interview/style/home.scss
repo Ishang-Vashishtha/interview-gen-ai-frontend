@@ -800,6 +800,12 @@ $font-stack:
   justify-content: flex-start;
 }
 
+@media (min-width: 769px) {
+  .mobile-drawer-backdrop {
+    display: none;
+  }
+}
+
 .mobile-drawer {
   width: min(320px, 86vw);
   height: 100%;

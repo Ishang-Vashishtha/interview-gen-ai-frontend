@@ -54,6 +54,18 @@ const Home = () => {
   }, [getReports, setInterviewError]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const media = window.matchMedia("(max-width: 768px)");
+    const handleViewportChange = (event) => {
+      if (!event.matches) {
+        setMobileMenuOpen(false);
+      }
+    };
+    media.addEventListener("change", handleViewportChange);
+    return () => media.removeEventListener("change", handleViewportChange);
+  }, []);
+
+  useEffect(() => {
     if (!isGenerating) {
       return;
     }
